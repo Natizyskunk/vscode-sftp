@@ -63,7 +63,7 @@ export type Resource = InstanceType<typeof _Resource>;
 
 // Universal resource
 export default class UResource {
-  private readonly _localResouce: Resource;
+  private readonly _localResource: Resource;
   private readonly _remoteResouce: Resource;
 
   static isRemote(uri: Uri) {
@@ -135,12 +135,12 @@ export default class UResource {
   }
 
   private constructor(localResouce: Resource, remoteResouce: Resource) {
-    this._localResouce = localResouce;
+    this._localResource = localResouce;
     this._remoteResouce = remoteResouce;
   }
 
   get localFsPath(): string {
-    return this._localResouce.fsPath;
+    return this._localResource.fsPath;
   }
 
   get remoteFsPath(): string {
@@ -148,7 +148,7 @@ export default class UResource {
   }
 
   get localUri(): Uri {
-    return this._localResouce.uri;
+    return this._localResource.uri;
   }
 
   get remoteUri(): Uri {

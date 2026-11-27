@@ -17,7 +17,7 @@ function task(src: string, target: string, direction: TransferDirection, option:
     {
       fileType: FileType.File,
       transferDirection: direction,
-      transferOption: { atime: 0, mtime: 0, perserveTargetMode: false, fallbackMode: 0o644, ...option },
+      transferOption: { atime: 0, mtime: 0, preserveTargetMode: false, fallbackMode: 0o644, ...option },
     }
   );
 }
@@ -36,8 +36,8 @@ describe('TransferTask with a missing source (ISSUES #6)', () => {
 
   const variants: Array<[string, object]> = [
     ['plain', {}],
-    ['preserving the target mode', { perserveTargetMode: true }],
-    ['preserving the target mode with useTempFile', { perserveTargetMode: true, useTempFile: true }],
+    ['preserving the target mode', { preserveTargetMode: true }],
+    ['preserving the target mode with useTempFile', { preserveTargetMode: true, useTempFile: true }],
     ['with useTempFile', { useTempFile: true }],
   ];
 
@@ -63,7 +63,7 @@ describe('TransferTask with a missing source (ISSUES #6)', () => {
   test('a normal upload still works', async () => {
     const target = path.join(REMOTE, 'target.txt');
     await task(path.join(LOCAL, 'existing.txt'), target, TransferDirection.LOCAL_TO_REMOTE, {
-      perserveTargetMode: true,
+      preserveTargetMode: true,
       useTempFile: true,
     }).run();
 

@@ -23,7 +23,7 @@ export interface TransferOption {
   filePerm?: number;
   dirPerm?: number;
   fallbackMode?: number;
-  perserveTargetMode: boolean;
+  preserveTargetMode: boolean;
   useTempFile?: boolean;
   openSsh?: boolean;
 }
@@ -118,7 +118,7 @@ export default class TransferTask implements Task {
     const srcFs = this._srcFs;
     const targetFs = this._targetFs;
     const {
-      perserveTargetMode,
+      preserveTargetMode,
       useTempFile,
       openSsh,
       fallbackMode,
@@ -138,8 +138,8 @@ export default class TransferTask implements Task {
 
     try {
       // Use mode first.
-      // Then check perserveTargetMode and fallback to fallbackMode if fail to get mode of target
-      if (mode === undefined && perserveTargetMode) {
+      // Then check preserveTargetMode and fallback to fallbackMode if fail to get mode of target
+      if (mode === undefined && preserveTargetMode) {
         if (useTempFile) {
           [targetFd, uploadFd] = await Promise.all([
             targetFs.open(target, 'r')  // Get handle for reading the target mode

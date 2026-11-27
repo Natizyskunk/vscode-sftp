@@ -82,7 +82,7 @@ describe('sync', () => {
         targetFsPath: REMOTE,
         targetFs: guardedFs(REMOTE),
         transferDirection: TransferDirection.LOCAL_TO_REMOTE,
-        transferOption: { bothDiretions: true, perserveTargetMode: false },
+        transferOption: { bothDirections: true, preserveTargetMode: false },
       },
       t => tasks.push(t)
     );
@@ -115,7 +115,7 @@ describe('sync', () => {
           targetFsPath: LOCAL,
           targetFs: guardedFs(LOCAL),
           transferDirection: TransferDirection.REMOTE_TO_LOCAL,
-          transferOption: { delete: true, perserveTargetMode: false },
+          transferOption: { delete: true, preserveTargetMode: false },
         },
         t => tasks.push(t)
       )
@@ -143,7 +143,7 @@ describe('sync', () => {
         transferDirection: TransferDirection.LOCAL_TO_REMOTE,
         transferOption: {
           delete: true,
-          perserveTargetMode: false,
+          preserveTargetMode: false,
           ignore: (p: string) => p.endsWith('keep.txt'),
         },
       },
@@ -172,7 +172,7 @@ describe('sync', () => {
             unlink: () => Promise.reject(new Error('Permission denied')),
           }),
           transferDirection: TransferDirection.LOCAL_TO_REMOTE,
-          transferOption: { delete: true, perserveTargetMode: false },
+          transferOption: { delete: true, preserveTargetMode: false },
         },
         () => undefined
       )

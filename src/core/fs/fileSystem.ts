@@ -40,7 +40,7 @@ export type FileEntry = FileStats & {
 };
 
 export default abstract class FileSystem {
-  static getFileTypecharacter(stat: fs.Stats): FileType {
+  static getFileTypeCharacter(stat: fs.Stats): FileType {
     if (stat.isDirectory()) {
       return FileType.Directory;
     } else if (stat.isFile()) {
@@ -111,7 +111,7 @@ export default abstract class FileSystem {
     const err = new Error('Transfer Aborted') as FileSystemError;
     err.code = ERROR_MSG_STREAM_INTERRUPT;
 
-    // don't do `stream.destroy(err)`! `sftp.ReadaStream` do not support `err` parameter in `destory` method.
+    // don't do `stream.destroy(err)`! `sftp.ReadaStream` do not support `err` parameter in `destroy` method.
     stream.emit('error', err);
     stream.destroy();
   }

@@ -184,7 +184,7 @@ function setConfigValue(config, key, value) {
 function mergeConfigWithExternalRefer(
   config: FileServiceConfig
 ): FileServiceConfig {
-  const copyed = Object.assign({}, config);
+  const copied = Object.assign({}, config);
 
   if (config.remote) {
     const remoteMap = getUserSetting(SETTING_KEY_REMOTE);
@@ -204,12 +204,12 @@ function mergeConfigWithExternalRefer(
       const targetKey = remoteKeyMapping.has(key)
         ? remoteKeyMapping.get(key)
         : key;
-      setConfigValue(copyed, targetKey, remote[key]);
+      setConfigValue(copied, targetKey, remote[key]);
     });
   }
 
   if (config.protocol !== 'sftp') {
-    return copyed;
+    return copied;
   }
 
   const sshConfigPath = replaceHomePath(
@@ -231,13 +231,13 @@ function mergeConfigWithExternalRefer(
   }
 
   if (!sshConfigContent) {
-    return copyed;
+    return copied;
   }
 
   // compute() applies every matching Host section (including wildcards like `Host *`),
   // first value wins, exactly like ssh does. It only returns values from the file.
   // matchExec: false so `Match exec` lines never run shell commands.
-  const computed = SSHConfig.parse(sshConfigContent).compute(copyed.host, {
+  const computed = SSHConfig.parse(sshConfigContent).compute(copied.host, {
     ignoreCase: true,
     matchExec: false,
   });
@@ -261,13 +261,13 @@ function mergeConfigWithExternalRefer(
     const rawValue = computed[param];
     const value = Array.isArray(rawValue) ? rawValue[0] : rawValue;
     if (key === 'host') {
-      copyed[key] = value;
+      copied[key] = value;
     } else {
-      setConfigValue(copyed, key, value);
+      setConfigValue(copied, key, value);
     }
   });
 
-  return copyed;
+  return copied;
 }
 
 function getCompleteConfig(
@@ -501,7 +501,7 @@ export default class FileService {
       const profile = config.profiles![useProfile];
       if (!profile) {
         throw new Error(
-          `Unkown Profile "${useProfile}".` +
+          `Unknown Profile "${useProfile}".` +
             ' Please check your profile setting.' +
             ' You can set a profile by running command `SFTP: Set Profile`.'
         );

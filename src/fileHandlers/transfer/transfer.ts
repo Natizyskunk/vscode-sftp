@@ -33,7 +33,7 @@ interface SyncOption extends TransferOption {
   update?: boolean;
 
   // make newest file to be present in both locations.
-  bothDiretions?: boolean;
+  bothDirections?: boolean;
 }
 
 interface BaseTransferHandleConfig {
@@ -109,7 +109,7 @@ async function transferFolder(
     )
   );
 
-  logger.info('folder transfered.');
+  logger.info('folder transferred.');
 }
 
 async function transferFile(
@@ -215,7 +215,7 @@ async function _sync(
 
   const altDirection = getAltDirection(transferDirection);
 
-  // With bothDiretions, newer files on the target side are copied back. That transfer
+  // With bothDirections, newer files on the target side are copied back. That transfer
   // must also swap the filesystems, not just the paths.
   const configFor = (reverse: boolean) =>
     reverse
@@ -225,7 +225,7 @@ async function _sync(
   // filePerm/dirPerm and doesn't preserve the target mode.
   const optionFor = (reverse: boolean): SyncOption =>
     reverse && altDirection === TransferDirection.REMOTE_TO_LOCAL
-      ? { ...transferOption, filePerm: undefined, dirPerm: undefined, perserveTargetMode: false }
+      ? { ...transferOption, filePerm: undefined, dirPerm: undefined, preserveTargetMode: false }
       : transferOption;
 
   const syncFiles = (srcFileEntries: FileEntry[], desFileEntries: FileEntry[]) => {
@@ -239,7 +239,7 @@ async function _sync(
       id: fileEntry.name,
     }));
 
-    // `reverse` marks entries that go from target to source (only with bothDiretions).
+    // `reverse` marks entries that go from target to source (only with bothDirections).
     const file2trans: [string, string, boolean, InternalTransferOption][] = [];
     const dir2trans: [string, string, boolean][] = [];
     const dir2sync: [string, string][] = [];
@@ -267,7 +267,7 @@ async function _sync(
             break;
           case FileType.File:
           case FileType.SymbolicLink:
-            if (transferOption.bothDiretions) {
+            if (transferOption.bothDirections) {
               // from new to old
               if (desFile.mtime > srcFile.mtime) {
                 from = desFile;
@@ -333,7 +333,7 @@ async function _sync(
     });
 
     // files exist only on target
-    if (transferOption.bothDiretions) {
+    if (transferOption.bothDirections) {
       if (transferOption.skipCreate !== true) {
         Object.keys(desFileTable).forEach(id => {
           const file = desFileTable[id];

@@ -7,7 +7,7 @@ import { getActiveTextEditor } from '../host';
 import { listFiles, toLocalPath, simplifyPath } from '../helper';
 import { FileHandlerContext } from '../fileHandlers';
 
-function configIngoreFilterCreator(config) {
+function configIgnoreFilterCreator(config) {
   if (!config || !config.ignore) {
     return;
   }
@@ -47,8 +47,8 @@ function createFileSelector(filterCreator?) {
 
 export function selectContext(): Promise<Uri | undefined> {
   return new Promise((resolve, reject) => {
-    const sercives = getAllFileService();
-    const projectsList = sercives
+    const services = getAllFileService();
+    const projectsList = services
       .map(service => ({
         value: service.baseDir,
         label: service.name || simplifyPath(service.baseDir),
@@ -159,7 +159,7 @@ export function selectFolderFallbackToConfigContext(item, items): Promise<undefi
 export const selectFileFromAll = createFileSelector();
 
 // selected file from remote files expect ignored
-export const selectFile = createFileSelector(configIngoreFilterCreator);
+export const selectFile = createFileSelector(configIgnoreFilterCreator);
 
 /**
  * Run a file handler without the `ignore` config: for commands where the user

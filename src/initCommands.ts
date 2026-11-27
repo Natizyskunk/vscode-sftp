@@ -46,7 +46,7 @@ export default function init(context: ExtensionContext) {
   );
 }
 
-function nomalizeCommandName(rawName) {
+function normalizeCommandName(rawName) {
   const firstLetter = rawName[0].toUpperCase();
   return firstLetter + rawName.slice(1).replace(/[A-Z]/g, token => ` ${token[0]}`);
 }
@@ -66,7 +66,7 @@ async function loadCommands(requireContext, nameRegex, commandCreator, context: 
     }
 
     const commandOption = requireContext(fileName).default;
-    commandOption.name = nomalizeCommandName(match[1]);
+    commandOption.name = normalizeCommandName(match[1]);
 
     try {
       const Cmd = commandCreator(commandOption);

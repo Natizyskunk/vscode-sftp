@@ -53,9 +53,9 @@ export default abstract class RemoteFileSystem extends FileSystem {
     return this.client;
   }
 
-  connect(connectOpetion: ConnectOption, config: RemoteClientConfig): Promise<void> {
+  connect(connectOption: ConnectOption, config: RemoteClientConfig): Promise<void> {
     return this.client.connect(
-      connectOpetion,
+      connectOption,
       config
     );
   }
@@ -72,7 +72,7 @@ export default abstract class RemoteFileSystem extends FileSystem {
     return remoteTimeMilliseconds - this._remoteTimeOffsetInMilliseconds;
   }
 
-  toRemoteTimeInSecnonds(localtime: number): number {
+  toRemoteTimeInSeconds(localtime: number): number {
     return localtime + this._remoteTimeOffsetInSeconds;
   }
 
