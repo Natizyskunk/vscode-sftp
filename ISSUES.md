@@ -86,7 +86,8 @@ Found in a review of the whole codebase (2026-11-27). Entries marked ✔ were ch
 
 # Features
 
-1. **An SFTP menu at the status bar item.** Today the status bar item shows the active profile (`SFTP: dev`), but clicking it only shows the SFTP output log, and switching profile means Ctrl+Shift+P → "SFTP: Set Profile" → pick one, in a list at the top of the window, far from the button.
+1. ~~**An SFTP menu at the status bar item.**~~ **Done:** hovering the status bar item shows a menu with Config, View log, Upload Changed Files and Cancel All Transfers, and all profiles (the active one checked). Clicking it clears a warning/error icon and opens the profile picker (Set Profile). The rest of this entry is the original request.
+   - Original request: today the status bar item shows the active profile (`SFTP: dev`), but clicking it only shows the SFTP output log, and switching profile means Ctrl+Shift+P → "SFTP: Set Profile" → pick one, in a list at the top of the window, far from the button.
    - Wanted: a menu shown right above the status bar item, with two sections:
      ```
      Actions

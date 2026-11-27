@@ -1,6 +1,6 @@
 import { LRUCache } from 'lru-cache';
 import StatusBarItem from './ui/statusBarItem';
-import { COMMAND_TOGGLE_OUTPUT } from './constants';
+import { COMMAND_STATUS_BAR_CLICK } from './constants';
 import AppState from './modules/appState';
 import RemoteExplorer from './modules/remoteExplorer';
 
@@ -23,7 +23,7 @@ app.sftpBarItem = new StatusBarItem(
     }
   },
   'SFTP',
-  COMMAND_TOGGLE_OUTPUT
+  COMMAND_STATUS_BAR_CLICK
 );
 app.fsCache = new LRUCache<string, string>({ max: 6 });
 

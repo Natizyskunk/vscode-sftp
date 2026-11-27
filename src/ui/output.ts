@@ -15,9 +15,9 @@ export function hide() {
 }
 
 /**
- * Show the SFTP log (the status bar click). VS Code can't tell us whether the panel
- * is still open (the user may have closed it), so a real toggle got out of sync
- * and needed two clicks; the panel is hidden like any other.
+ * Show the SFTP log ("View log" in the status bar menu). VS Code can't tell us whether
+ * the panel is still open (the user may have closed it), so a real toggle got out of
+ * sync; the panel is hidden like any other.
  */
 export function toggle() {
   show();

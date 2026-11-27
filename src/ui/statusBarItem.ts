@@ -17,7 +17,7 @@ export default class StatusBarItem {
   static Status = Status;
 
   private _name: (() => string) | string;
-  private tooltip: string;
+  private tooltip: string | (() => string | vscode.MarkdownString);
   private statusBarItem: vscode.StatusBarItem;
   private spinnerTimer: ReturnType<typeof setInterval> | null = null;
   private resetTimer: ReturnType<typeof setTimeout> | null = null;
@@ -30,7 +30,7 @@ export default class StatusBarItem {
     frames: string[];
   };
 
-  constructor(name: (() => string) | string, tooltip: string, command: string) {
+  constructor(name: (() => string) | string, tooltip: string | (() => string | vscode.MarkdownString), command: string) {
     this._name = name;
     this.tooltip = tooltip;
     this.statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
@@ -55,6 +55,12 @@ export default class StatusBarItem {
 
   show() {
     this.statusBarItem.show();
+  }
+
+  /** Replace the tooltip: a string, or a function that builds it on every reset. */
+  setTooltip(tooltip: string | (() => string | vscode.MarkdownString)) {
+    this.tooltip = tooltip;
+    this.reset();
   }
 
   isSpinning() {
@@ -134,7 +140,7 @@ export default class StatusBarItem {
 
   reset() {
     this.text = this.name;
-    this.statusBarItem.tooltip = this.tooltip;
+    this.statusBarItem.tooltip = typeof this.tooltip === 'function' ? this.tooltip() : this.tooltip;
     this._render();
   }
 }
