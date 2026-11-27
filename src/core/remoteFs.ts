@@ -17,6 +17,11 @@ function hashOption(opiton) {
     .join('');
 }
 
+/** The key under which the connection for these options is cached. */
+export function remoteFsKey(option): string {
+  return hashOption(option);
+}
+
 class KeepAliveRemoteFs {
   private isValid: boolean = false;
 
