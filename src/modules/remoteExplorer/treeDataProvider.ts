@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import logger from '../../logger';
 import { showTextDocument } from '../../host';
 import {
   upath,
@@ -242,7 +243,14 @@ export default class RemoteTreeData
     this._rootsMap = new Map();
     this._map = new Map();
     getAllFileService().forEach(fileService => {
-      const config = fileService.getConfig();
+      let config;
+      try {
+        config = fileService.getConfig();
+      } catch (error) {
+        // An invalid config must not take the other roots down with it.
+        logger.error(error, `Remote Explorer: skipping ${fileService.baseDir}`);
+        return;
+      }
       const id = fileService.id;
       const item = {
         resource: UResource.makeResource({

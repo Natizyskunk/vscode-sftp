@@ -93,8 +93,15 @@ function createWatcher(
   }
 
   const shouldAddListener = watcherConfig.autoUpload || watcherConfig.autoDelete;
-  // eslint-disable-next-line eqeqeq
-  if (watcherConfig.files == false || !shouldAddListener) {
+  if (!shouldAddListener) {
+    return;
+  }
+  // `files` is the glob to watch. Without one (missing, null, false or empty) there's
+  // nothing to watch; it must not reach RelativePattern, which throws.
+  if (!watcherConfig.files) {
+    if (watcherConfig.files === undefined) {
+      logger.warn(`watcher in ${watcherBase} has autoUpload/autoDelete but no "files" pattern, so nothing is watched.`);
+    }
     return;
   }
 
