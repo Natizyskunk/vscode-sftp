@@ -28,7 +28,8 @@
   ],
   "activationEvents": [
     "onCommand:sftp.config",
-    "workspaceContains:.vscode/sftp.json"
+    "workspaceContains:.vscode/sftp.json",
+    "onStartupFinished"
   ],
   "icon": "resources/icon.png",
   "main": "./dist/extension",
@@ -446,6 +447,10 @@
         {
           "command": "sftp.remoteExplorer.refresh",
           "when": "false"
+        },
+        {
+          "command": "sftp.remoteExplorer.refreshActiveFile",
+          "when": "sftp.enabled"
         }
       ],
       "explorer/context": [

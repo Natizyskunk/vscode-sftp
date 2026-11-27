@@ -26,6 +26,7 @@ export default class RemoteExplorer {
       treeDataProvider: this._treeDataProvider,
       canSelectMany: true,
     });
+    context.subscriptions.push(this._explorerView);
 
     registerCommand(context, COMMAND_REMOTEEXPLORER_REFRESH, () => this._refreshSelection());
     registerCommand(context, COMMAND_REMOTEEXPLORER_REFRESH_ACTIVE_FILE, () => this._refreshActiveRemoteFile());
