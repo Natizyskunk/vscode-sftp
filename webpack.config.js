@@ -16,10 +16,20 @@ const config = {
     devtoolModuleFilenameTemplate: '../[resource-path]',
   },
   devtool: 'source-map',
-  externals: {
-    vscode: 'commonjs vscode',
-    ssh2: 'commonjs ssh2',
-  },
+  externals: [
+    {
+      vscode: 'commonjs vscode',
+      ssh2: 'commonjs ssh2',
+    },
+    // Some dependencies require built-ins as `node:os` etc., which Node only supports
+    // from 14.18. VS Code 1.64 (our minimum) ships Node 14.16, so drop the prefix.
+    ({ request }, callback) => {
+      if (request && request.startsWith('node:')) {
+        return callback(null, `commonjs ${request.slice('node:'.length)}`);
+      }
+      callback();
+    },
+  ],
   resolve: {
     extensions: ['.ts', '.js'],
   },
