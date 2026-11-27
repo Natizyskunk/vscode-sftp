@@ -586,7 +586,7 @@
           "command": "sftp.upload.folder",
           "group": "3_trans@1",
           "alt": "sftp.forceUpload",
-          "when": "sftp.enabled && viewItem != file"
+          "when": "view == remoteExplorer && viewItem != file"
         },
         {
           "command": "sftp.upload.file",
@@ -597,7 +597,7 @@
           "command": "sftp.upload.folder.to.allProfiles",
           "group": "3_trans@2",
           "alt": "sftp.forceUpload.to.allProfiles",
-          "when": "sftp.enabled && viewItem != file"
+          "when": "view == remoteExplorer && viewItem != file"
         },
         {
           "command": "sftp.upload.file.to.allProfiles",
@@ -608,7 +608,7 @@
           "command": "sftp.download.folder",
           "group": "3_trans@3",
           "alt": "sftp.forceDownload",
-          "when": "sftp.enabled && viewItem != file"
+          "when": "view == remoteExplorer && viewItem != file"
         },
         {
           "command": "sftp.download.file",
