@@ -12,6 +12,15 @@ interface FtpFileHandle {
 }
 
 const DEFAULT_MODE = 0o666;
+const LISTING_CACHE_TTL = 2000;
+
+interface CachedListing {
+  time: number;
+  // Increases with every listing request, so "newer than" is well-defined even
+  // for requests made in the same millisecond.
+  generation: number;
+  entries: Promise<FileEntry[]>;
+}
 
 const MONTHS = {
   jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
@@ -116,6 +125,14 @@ function formatMFMTDate(date: Date): string {
 export default class FTPFileSystem extends RemoteFileSystem {
   private _supportMFMT: boolean = true;
 
+  // FTP has no stat command that works everywhere, so lstat() lists the parent
+  // folder. Listings are cached briefly (and shared between concurrent calls), so
+  // e.g. uploading many files into one folder doesn't send the same LIST again and
+  // again. Every change made through this filesystem drops the affected folders.
+  // list() itself always asks the server.
+  private _listingCache: Map<string, CachedListing> = new Map();
+  private _listingGeneration = 0;
+
   private get ftpClient(): FTPClient {
     return this.getClient() as FTPClient;
   }
@@ -150,6 +167,51 @@ export default class FTPFileSystem extends RemoteFileSystem {
     return new FTPClient(option);
   }
 
+  /** A cached listing of `dir`, or a new one if none is cached that is newer than `newerThan`. */
+  private cachedList(dir: string, newerThan = -1): CachedListing {
+    const cached = this._listingCache.get(dir);
+    if (cached && cached.generation > newerThan && Date.now() - cached.time < LISTING_CACHE_TTL) {
+      return cached;
+    }
+    const listing: CachedListing = {
+      time: Date.now(),
+      generation: ++this._listingGeneration,
+      entries: this.list(dir, false),
+    };
+    this._listingCache.set(dir, listing);
+    // Don't keep a failed listing around.
+    listing.entries.catch(() => {
+      if (this._listingCache.get(dir) === listing) {
+        this._listingCache.delete(dir);
+      }
+    });
+    return listing;
+  }
+
+  /** Forget cached listings that `path` lives in or (for folders) contains. */
+  private invalidate(...paths: string[]) {
+    for (const path of paths) {
+      this._listingCache.delete(this.pathResolver.dirname(path));
+      const prefix = path.endsWith('/') ? path : path + '/';
+      for (const dir of Array.from(this._listingCache.keys())) {
+        if (dir === path || dir.startsWith(prefix)) {
+          this._listingCache.delete(dir);
+        }
+      }
+    }
+  }
+
+  /** Run a change on the server and drop the listings it affects. */
+  private async change<T>(paths: string[], task: (client: Client) => Promise<T>): Promise<T> {
+    this.invalidate(...paths);
+    try {
+      return await this.run(task);
+    } finally {
+      // Again afterwards, in case a listing was cached while the change ran.
+      this.invalidate(...paths);
+    }
+  }
+
   async lstat(path: string): Promise<FileStats> {
     if (path === '/') {
       return {
@@ -163,9 +225,14 @@ export default class FTPFileSystem extends RemoteFileSystem {
 
     const parentPath = this.pathResolver.dirname(path);
     const nameIdentity = this.pathResolver.basename(path);
-    const stats = await this.list(parentPath);
-
-    const fileStat = stats.find(ns => ns.name === nameIdentity);
+    const listing = this.cachedList(parentPath);
+    let fileStat = (await listing.entries).find(ns => ns.name === nameIdentity);
+    if (!fileStat) {
+      // The cached listing may predate a file created by someone else; check
+      // the server (once, shared with concurrent calls) before saying it doesn't exist.
+      const fresh = this.cachedList(parentPath, listing.generation);
+      fileStat = (await fresh.entries).find(ns => ns.name === nameIdentity);
+    }
 
     if (!fileStat) {
       throw new Error('file not exist');
@@ -194,7 +261,7 @@ export default class FTPFileSystem extends RemoteFileSystem {
     if (!this._supportMFMT) return Promise.resolve();
 
     const command = `MFMT ${formatMFMTDate(new Date(mtime * 1000))} ${fd.path}`;
-    return this.run(client => client.send(command)).then(
+    return this.change([fd.path], client => client.send(command)).then(
       () => undefined,
       _ => {
         logger.info('Don\'t Support MFMT');
@@ -247,7 +314,7 @@ export default class FTPFileSystem extends RemoteFileSystem {
 
   async chmod(path: string, mode: number): Promise<void> {
     const command = `SITE CHMOD ${mode.toString(8)} ${path}`;
-    await this.run(client => client.send(command));
+    await this.change([path], client => client.send(command));
   }
 
   async put(input: Readable, path, _option?: FileOption): Promise<void> {
@@ -259,7 +326,7 @@ export default class FTPFileSystem extends RemoteFileSystem {
     });
 
     try {
-      await this.run(client => {
+      await this.change([path], client => {
         if (inputError) {
           return Promise.reject(inputError);
         }
@@ -280,7 +347,7 @@ export default class FTPFileSystem extends RemoteFileSystem {
   }
 
   async mkdir(dir: string): Promise<void> {
-    await this.run(client => client.send(`MKD ${dir}`));
+    await this.change([dir], client => client.send(`MKD ${dir}`));
   }
 
   async ensureDir(dir: string): Promise<void> {
@@ -353,23 +420,33 @@ export default class FTPFileSystem extends RemoteFileSystem {
     }
   }
 
-  async list(dir: string): Promise<FileEntry[]> {
+  async list(dir: string, updateCache = true): Promise<FileEntry[]> {
     const infos = await this.run(client => client.list(dir));
 
-    return infos
+    const entries = infos
       .filter(item => item.name && item.name !== '.' && item.name !== '..')
       .map(item => this.toFileEntry(this.pathResolver.join(dir, item.name), item));
+
+    // A fresh listing is just as good for the lstat() cache.
+    if (updateCache) {
+      this._listingCache.set(dir, {
+        time: Date.now(),
+        generation: ++this._listingGeneration,
+        entries: Promise.resolve(entries),
+      });
+    }
+    return entries;
   }
 
   async unlink(path: string): Promise<void> {
-    await this.run(client => client.remove(path));
+    await this.change([path], client => client.remove(path));
   }
 
   async rmdir(path: string, recursive: boolean): Promise<void> {
     if (recursive) {
-      await this.run(client => client.removeDir(path));
+      await this.change([path], client => client.removeDir(path));
     } else {
-      await this.run(client => client.send(`RMD ${path}`));
+      await this.change([path], client => client.send(`RMD ${path}`));
     }
   }
 
@@ -378,6 +455,6 @@ export default class FTPFileSystem extends RemoteFileSystem {
   }
 
   async renameAtomic(srcPath: string, destPath: string): Promise<void> {
-    await this.run(client => client.rename(srcPath, destPath));
+    await this.change([srcPath, destPath], client => client.rename(srcPath, destPath));
   }
 }
