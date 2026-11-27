@@ -3,26 +3,24 @@ import app from '../app';
 import { EXTENSION_NAME } from '../constants';
 import StatusBarItem from './statusBarItem';
 
-let isShow = false;
 const outputChannel = vscode.window.createOutputChannel(EXTENSION_NAME);
 
 export function show() {
   app.sftpBarItem.updateStatus(StatusBarItem.Status.ok);
   outputChannel.show();
-  isShow = true;
 }
 
 export function hide() {
   outputChannel.hide();
-  isShow = false;
 }
 
+/**
+ * Show the SFTP log (the status bar click). VS Code can't tell us whether the panel
+ * is still open (the user may have closed it), so a real toggle got out of sync
+ * and needed two clicks; the panel is hidden like any other.
+ */
 export function toggle() {
-  if (isShow) {
-    hide();
-  } else {
-    show();
-  }
+  show();
 }
 
 export function print(...args) {

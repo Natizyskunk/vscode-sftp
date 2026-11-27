@@ -82,3 +82,13 @@ describe('defaults', () => {
     expect(config.remoteExplorer).toEqual({ order: 0, filesExclude: ['node_modules'] });
   });
 });
+
+describe('ignore with a remote path that starts like the local folder (ISSUES #55)', () => {
+  test('the remote path is matched relative to remotePath', () => {
+    const service = new FileService('/srv/app', '/srv/app', { host: 'h', username: 'u', remotePath: '/srv/app2', ignore: ['node_modules'], sshConfigPath: '/nonexistent' } as any);
+    const ignore = service.getConfig().ignore as any;
+    expect(ignore('/srv/app2/node_modules/x.js')).toBe(true);
+    expect(ignore('/srv/app/node_modules/x.js')).toBe(true);
+    expect(ignore('/srv/app2/src/x.js')).toBe(false);
+  });
+});

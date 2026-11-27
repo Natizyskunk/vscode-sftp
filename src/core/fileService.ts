@@ -5,7 +5,7 @@ import SSHConfig from 'ssh-config';
 import app from '../app';
 import logger from '../logger';
 import { getUserSetting } from '../host';
-import { replaceHomePath, resolvePath } from '../helper';
+import { replaceHomePath, resolvePath, isPathInside } from '../helper';
 import { SETTING_KEY_REMOTE } from '../constants';
 import { withDefaults } from '../modules/config';
 import upath from './upath';
@@ -586,7 +586,7 @@ export default class FileService {
       // vscode will always return path with / as separator
       const normalizedPath = path.normalize(fsPath);
       let relativePath;
-      if (normalizedPath.indexOf(localContext) === 0) {
+      if (isPathInside(normalizedPath, localContext)) {
         // local path
         relativePath = path.relative(localContext, fsPath);
       } else {

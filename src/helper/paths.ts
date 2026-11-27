@@ -14,13 +14,35 @@ function getFileSystemPath(fsPath: string): string {
 		result = result[0].toUpperCase() + result.slice(1);
 	}
 	if (process.platform === 'win32' || process.platform === 'darwin') {
-		const realpath = fs.realpathSync.native(result);
+		let realpath: string | undefined;
+		try {
+			realpath = fs.realpathSync.native(result);
+		} catch {
+			// The path doesn't exist locally (a remote-only file, or one that was just
+			// deleted); there's no canonical casing to look up, so keep it as it is.
+		}
 		// Only use the real path if only the casing has changed.
-		if (realpath.toLowerCase() === result.toLowerCase()) {
+		if (realpath !== undefined && realpath.toLowerCase() === result.toLowerCase()) {
 			result = realpath;
 		}
 	}
 	return result;
+}
+
+/**
+ * Whether `child` is `parent` or inside it. A plain prefix test would also accept
+ * "/srv/app2" for "/srv/app". Set `ignoreCase` for paths whose casing isn't reliable.
+ */
+export function isPathInside(child: string, parent: string, { ignoreCase = false, sep = path.sep } = {}) {
+  const c = ignoreCase ? child.toLowerCase() : child;
+  let p = ignoreCase ? parent.toLowerCase() : parent;
+  if (c === p) {
+    return true;
+  }
+  if (!p.endsWith(sep)) {
+    p += sep;
+  }
+  return c.startsWith(p);
 }
 
 export function simplifyPath(absolutePath: string) {
@@ -51,7 +73,7 @@ export function isInWorkspace(filepath: string) {
     workspaceFolders &&
     workspaceFolders.some(
       // vscode can't keep filepath's stable, covert them to toLowerCase before check
-      folder => filepath.toLowerCase().indexOf(folder.uri.fsPath.toLowerCase()) === 0
+      folder => isPathInside(filepath, folder.uri.fsPath, { ignoreCase: true })
     )
   );
 }
