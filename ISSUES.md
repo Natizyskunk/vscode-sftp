@@ -86,12 +86,28 @@ Found in a review of the whole codebase (2026-11-27). Entries marked ✔ were ch
 
 # Features
 
-1. **Pick the profile from the status bar.** Today the status bar item shows the active profile (`SFTP: dev`), but clicking it shows the SFTP output log. The only way to switch profile is the command palette (Ctrl+Shift+P → "SFTP: Set Profile" → pick one). Clicking the status bar item should open the profile list instead (the same quick pick as Set Profile), so switching is one click plus a choice.
-   - Notes for the implementation:
-     - The log still needs a way in. Options: an entry such as "Show log" at the bottom of the profile list, the command palette (an "SFTP: Show Output" command), or a separate small status bar item.
-     - The status bar also shows transfer progress and turns into a warning/error icon after failures; today the click also clears that status. Decide what the click does in that state (e.g. still the profile list, with "Show log" first).
-     - Without profiles configured there is nothing to pick. The click could open the log as today, or the list could say there are no profiles and offer "Show log" / "Open sftp.json".
+1. **An SFTP menu at the status bar item.** Today the status bar item shows the active profile (`SFTP: dev`), but clicking it only shows the SFTP output log, and switching profile means Ctrl+Shift+P → "SFTP: Set Profile" → pick one, in a list at the top of the window, far from the button.
+   - Wanted: a menu shown right above the status bar item, with two sections:
+     ```
+     Actions
+       Config
+       View log
+       (other frequently used SFTP commands)
+     Profiles
+       Local
+       Dev      <- the active one marked
+       Prod
+     ```
+   - Clicking the item also clears the warning/error icon (as it does today).
+   - **API limits:** VS Code has no API for a popup menu anchored to a status bar item. What's possible:
+     - **Hover menu:** the item's tooltip can be a Markdown hover with clickable command links (`MarkdownString` with `isTrusted`, available in VS Code 1.64). It appears right above the button, so it matches the design, but it opens on *hover*, not on click.
+     - **Quick pick:** a click can open a list with "Actions" and "Profiles" sections (`QuickPickItemKind.Separator`, also in 1.64). It opens at the top of the window, like the command palette.
+   - Proposed: both. Hovering shows the menu above the button; clicking clears the status and opens the same entries as a quick pick (keyboard-friendly, and the fallback should command links in the hover not work in some VS Code version).
+   - Open points:
+     - Which actions go in the menu besides Config and View log (e.g. Upload Changed Files, Sync Local → Remote, Cancel All Transfers, Open SSH in Terminal).
+     - Without profiles the Profiles section is left out.
      - With several configs (contexts), Set Profile lists the profiles of all of them; keep that behaviour.
+     - The hover must also keep showing what the item shows today (current transfer, last error).
 
 # Release preparation (reminders)
 
