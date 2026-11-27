@@ -121,43 +121,32 @@ export default class SSHClient extends RemoteClient {
 
     return new Promise<void>((resolve, reject) => {
       if (interactiveAuth) {
-        client.on('keyboard-interactive', function redo(
-          name,
-          instructions,
-          instructionsLang,
-          prompts,
-          finish,
-          stackedAnswers
-        ) {
-          const answers = stackedAnswers ||
-            // load predefined answeres if any
-            (Array.isArray(interactiveAuth) ? interactiveAuth : undefined) ||
-            [];
-          if (answers.length < prompts.length) {
-            config
-              .askForPasswd(
-                `[${option.host}]: ${prompts[answers.length].prompt}`
-              )
-              .then(answer => {
-                if (answer === undefined) {
-                  return reject(
-                    new CustomError(ErrorCode.CONNECT_CANCELLED, 'cancelled')
-                  );
-                }
-
-                answers.push(answer);
-                redo(
-                  name,
-                  instructions,
-                  instructionsLang,
-                  prompts,
-                  finish,
-                  answers
-                );
-              });
-          } else {
-            finish(answers);
+        // Predefined answers (interactiveAuth: [...]) are used in order across all
+        // rounds, e.g. the password in the first and an OTP in the second; anything
+        // beyond them is asked for. The config array itself is never changed, so a
+        // reconnect starts from the first answer again.
+        const predefined = Array.isArray(interactiveAuth) ? interactiveAuth : [];
+        let next = 0;
+        const answerPrompts = async (prompts: Array<{ prompt: string }>) => {
+          const answers: string[] = [];
+          for (const { prompt } of prompts) {
+            if (next < predefined.length) {
+              answers.push(predefined[next++]);
+              continue;
+            }
+            const answer = await config.askForPasswd(`[${option.host}]: ${prompt}`);
+            if (answer === undefined) {
+              throw new CustomError(ErrorCode.CONNECT_CANCELLED, 'cancelled');
+            }
+            answers.push(answer);
           }
+          return answers;
+        };
+        client.on('keyboard-interactive', (_name, _instructions, _lang, prompts, finish) => {
+          answerPrompts(prompts).then(finish, error => {
+            reject(error);
+            client.end();
+          });
         });
       }
 
@@ -192,6 +181,7 @@ export default class SSHClient extends RemoteClient {
       client.sftp((err, sftp) => {
         if (err) {
           reject(err);
+          return;
         }
 
         resolve(sftp);
@@ -223,8 +213,8 @@ export default class SSHClient extends RemoteClient {
     this._client.end();
 
     if (this.hoppingClients) {
-      // last connect first end
-      this.hoppingClients.reverse().forEach(client => client.end());
+      // last connect first end (copy: reverse() would change the order for the next call)
+      [...this.hoppingClients].reverse().forEach(client => client.end());
     }
   }
 

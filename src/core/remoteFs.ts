@@ -11,15 +11,27 @@ import {
 } from './fs';
 import localFs from './localFs';
 
-function hashOption(option) {
-  return Object.keys(option)
-    .map(key => option[key])
-    .join('');
+/** JSON with sorted keys, so equal options give equal strings regardless of key order. */
+function stableStringify(value: any): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(stableStringify).join(',')}]`;
+  }
+  if (value && typeof value === 'object') {
+    return `{${Object.keys(value)
+      .sort()
+      .filter(key => typeof value[key] !== 'function' && value[key] !== undefined)
+      .map(key => `${JSON.stringify(key)}:${stableStringify(value[key])}`)
+      .join(',')}}`;
+  }
+  return JSON.stringify(value);
 }
 
-/** The key under which the connection for these options is cached. */
+/**
+ * The key under which the connection for these options is cached. Every option
+ * counts, nested ones (hop, algorithms, secureOptions) included.
+ */
 export function remoteFsKey(option): string {
-  return hashOption(option);
+  return stableStringify(option);
 }
 
 class KeepAliveRemoteFs {
@@ -79,7 +91,10 @@ class KeepAliveRemoteFs {
       clientOption: connectOption,
       remoteTimeOffsetInHours: option.remoteTimeOffsetInHours,
     });
-    this.fs.onDisconnected(this.invalid.bind(this));
+    // Only a disconnect of this connection counts; an old one closing late must
+    // not end the new one.
+    const fs = this.fs;
+    fs.onDisconnected(() => this.invalid(fs));
 
     app.sftpBarItem.showMsg('connecting...', connectOption.connectTimeout);
     this.pendingPromise = this.fs
@@ -93,8 +108,8 @@ class KeepAliveRemoteFs {
           return this.fs;
         },
         err => {
-          this.fs.end();
-          this.invalid('error');
+          app.sftpBarItem.reset();
+          this.invalid(fs);
           throw err;
         }
       );
@@ -102,7 +117,12 @@ class KeepAliveRemoteFs {
     return this.pendingPromise;
   }
 
-  invalid(reason: string) {
+  invalid(fs: RemoteFileSystem) {
+    if (fs !== this.fs) {
+      // A connection that has already been replaced.
+      fs.end();
+      return;
+    }
     this.pendingPromise = null;
     this.fs.end();
     this.isValid = false;
@@ -126,7 +146,7 @@ export function createRemoteIfNoneExist(option): Promise<FileSystem> {
     return getLocalFs();
   }
 
-  const identity = hashOption(option);
+  const identity = remoteFsKey(option);
   const fs = fsTable[identity];
   if (fs !== undefined) {
     return fs.getFs(option);
@@ -138,7 +158,7 @@ export function createRemoteIfNoneExist(option): Promise<FileSystem> {
 }
 
 export function removeRemoteFs(option) {
-  const identity = hashOption(option);
+  const identity = remoteFsKey(option);
   const fs = fsTable[identity];
   if (fs !== undefined) {
     fs.end();
