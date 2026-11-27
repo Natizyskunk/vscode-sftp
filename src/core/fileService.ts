@@ -108,7 +108,6 @@ export interface WatcherService {
 }
 
 interface TransferScheduler {
-  // readonly _scheduler: Scheduler;
   size: number;
   add(x: TransferTask): void;
   run(): Promise<void>;
@@ -267,36 +266,6 @@ function mergeConfigWithExternalRefer(
       setConfigValue(copyed, key, value);
     }
   });
-
-  // Bug introduced in pull request #69 : Fix ssh config resolution
-  /* const parsedSSHConfig = sshConfig.parse(sshConfigContent);
-  const computed = parsedSSHConfig.compute(copyed.host);
-
-  const mapping = new Map([
-    ['hostname', 'host'],
-    ['port', 'port'],
-    ['user', 'username'],
-    ['serveraliveinterval', 'keepalive'],
-    ['connecttimeout', 'connTimeout'],
-  ]);
-
-  Object.entries<any>(computed).forEach(([param, value]) => {
-    if (param.toLowerCase() === 'identityfile') {
-      setConfigValue(copyed, 'privateKeyPath', value[0]);
-      return;
-    }
-
-    const key = mapping.get(param.toLowerCase());
-
-    if (key !== undefined) {
-      // don't need consider config priority, always set to the resolve host.
-      if (key === 'host') {
-        copyed[key] = value;
-      } else {
-        setConfigValue(copyed, key, value);
-      }
-    }
-  }); */
 
   return copyed;
 }
@@ -629,7 +598,6 @@ export default class FileService {
     this._watcherService.dispose(this.baseDir);
   }
 
-  // fixme: remote all profiles
   private _disposeFileSystem() {
     // Close every connection this service opened, also those of profiles that are no
     // longer active. Don't use getConfig() here: it throws when the config is invalid.

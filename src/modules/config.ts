@@ -56,44 +56,18 @@ const configScheme = Joi.object({
 });
 
 const defaultConfig = {
-  // common
-  // name: undefined,
   remotePath: './',
   uploadOnSave: false,
   useTempFile: false,
   openSsh: false,
   downloadOnOpen: false,
   ignore: [],
-  // ignoreFile: undefined,
-  // watcher: {
-  //   files: false,
-  //   autoUpload: false,
-  //   autoDelete: false,
-  // },
   concurrency: 4,
-  // limitOpenFilesOnRemote: false
-
   protocol: 'sftp',
-
-  // server common
-  // host,
-  // port,
-  // username,
-  // password,
   connectTimeout: 10 * 1000,
-
-  // sftp
-  // agent,
-  // privateKeyPath,
-  // passphrase,
   interactiveAuth: false,
-  // algorithms,
-
-  // ftp
   secure: false,
-  // secureOptions,
   remoteTimeOffsetInHours: 0,
-
   remoteExplorer: {
     order: 0,
   },
@@ -138,14 +112,6 @@ export function tryLoadConfigs(workspace): Promise<any[]> {
   );
 }
 
-// export function getConfig(activityPath: string) {
-//   const config = configTrie.findPrefix(normalizePath(activityPath));
-//   if (!config) {
-//     throw new Error(`(${activityPath}) config file not found`);
-//   }
-
-//   return normalizeConfig(config);
-// }
 
 export function newConfig(basePath) {
   const configPath = getConfigPath(basePath);

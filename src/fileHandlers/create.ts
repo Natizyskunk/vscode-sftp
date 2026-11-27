@@ -20,11 +20,9 @@ export const createRemoteFile = createFileHandler<FileHandleOption & { skipDir?:
           return;
         }
         promise = fileOperations.createDir(remoteFsPath, remoteFs, {});
-        // promise = fileOperations.removeDir(remoteFsPath, remoteFs, {});
         break;
       case FileType.File:
       case FileType.SymbolicLink:
-        // promise = fileOperations.removeFile(remoteFsPath, remoteFs, {});
         break;
       default:
         throw new Error(`Unsupported file type (type = ${stat.type})`);
@@ -59,11 +57,9 @@ export const createRemoteFolder = createFileHandler<FileHandleOption & { skipDir
           return;
         }
         promise = fileOperations.createDir(remoteFsPath, remoteFs, {});
-        // promise = fileOperations.removeDir(remoteFsPath, remoteFs, {});
         break;
       case FileType.File:
       case FileType.SymbolicLink:
-        // promise = fileOperations.removeFile(remoteFsPath, remoteFs, {});
         break;
       default:
         throw new Error(`Unsupported file type (type = ${stat.type})`);
