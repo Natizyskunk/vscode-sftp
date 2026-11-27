@@ -22,6 +22,7 @@ export default class StatusBarItem {
   private spinnerTimer: ReturnType<typeof setInterval> | null = null;
   private resetTimer: ReturnType<typeof setTimeout> | null = null;
   private curFrameOfSpinner: number = 0;
+  private spinnerUsers = 0;
   private text: string;
   private status: Status = Status.ok;
   private spinner: {
@@ -61,6 +62,8 @@ export default class StatusBarItem {
   }
 
   startSpinner() {
+    // Several transfers can run at once; spin until the last one stops.
+    this.spinnerUsers += 1;
     if (this.spinnerTimer) {
       return;
     }
@@ -74,6 +77,10 @@ export default class StatusBarItem {
   }
 
   stopSpinner() {
+    this.spinnerUsers = Math.max(0, this.spinnerUsers - 1);
+    if (this.spinnerUsers > 0) {
+      return;
+    }
     if (this.spinnerTimer) {
       clearInterval(this.spinnerTimer);
     }

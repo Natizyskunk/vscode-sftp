@@ -50,8 +50,9 @@ export async function activate(context: vscode.ExtensionContext) {
   }
 
   const stateSubscription = app.state.subscribe(() => {
-    const currentText = app.sftpBarItem.getText();
-    // current is showing profile
+    // Show the new profile, unless a transfer message is on display right now (it
+    // resets to the profile by itself). A warning/error icon in front doesn't count.
+    const currentText = app.sftpBarItem.getText().replace(/^\$\([\w-]+\) /, '');
     if (currentText.startsWith('SFTP')) {
       app.sftpBarItem.reset();
     }
