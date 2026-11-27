@@ -4,7 +4,7 @@ import FileSystem, { FileStats } from '../../src/core/fs/fileSystem';
 import localfs from '../../src/core/localFs';
 import RemoteFileSystem from '../../src/core/fs/remoteFileSystem';
 
-// @ts-ignore
+// @ts-expect-error -- abstract members are filled in on the prototype below
 export default class LocalRemoteFileSystem extends RemoteFileSystem {
   _createClient() {
     return {};

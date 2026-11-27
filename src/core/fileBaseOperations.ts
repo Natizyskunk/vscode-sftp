@@ -59,7 +59,7 @@ export async function createFile(path: string, fs: FileSystem, option): Promise<
     window.showErrorMessage(`Can't create file because it already exists`);
     return;
   } catch (error) {
-
+    // doesn't exist yet: create it below
   }
 
   const targetFd = await fs.open(path, 'w');

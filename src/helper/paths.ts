@@ -11,7 +11,7 @@ function getFileSystemPath(fsPath: string): string {
 		// Node by default uses an upper case drive letter and ESLint uses
 		// === to compare paths which results in the equal check failing
 		// if the drive letter is lower case in th URI. Ensure upper case.
-		result = result[0].toUpperCase() + result.substr(1);
+		result = result[0].toUpperCase() + result.slice(1);
 	}
 	if (process.platform === 'win32' || process.platform === 'darwin') {
 		const realpath = fs.realpathSync.native(result);
@@ -38,7 +38,7 @@ export function toLocalPath(remotePath: string, remoteContext: string, localCont
 }
 
 export function replaceHomePath(pathname: string) {
-  return pathname.substr(0, 2) === '~/' ? path.join(os.homedir(), pathname.slice(2)) : pathname;
+  return pathname.slice(0, 2) === '~/' ? path.join(os.homedir(), pathname.slice(2)) : pathname;
 }
 
 export function resolvePath(from: string, to: string) {

@@ -211,10 +211,10 @@ export default class Trie<T> {
   splitPath(path: string): string[] {
     let normalizePath = path;
     if (normalizePath[0] === this.option.delimiter) {
-      normalizePath = normalizePath.substr(1);
+      normalizePath = normalizePath.slice(1);
     }
     if (normalizePath[normalizePath.length - 1] === this.option.delimiter) {
-      normalizePath = normalizePath.substr(0, normalizePath.length - 1);
+      normalizePath = normalizePath.slice(0, -1);
     }
     return normalizePath.split(this.option.delimiter);
   }
