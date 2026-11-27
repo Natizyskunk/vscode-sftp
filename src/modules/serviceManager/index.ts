@@ -109,6 +109,8 @@ export function createFileService(config: any, workspace: string) {
   serviceManager.add(normalizedBasePath, service);
   service.name = config.name;
   service.setConfigValidator(validateConfig);
+  // The status bar menu lists the profiles of all services.
+  app.sftpBarItem.refreshTooltip();
   service.setWatcherService(watcherService);
   service.beforeTransfer(task => {
     const { localFsPath, transferType } = task;
@@ -159,6 +161,7 @@ export function getFileService(uri: Uri): FileService {
 export function disposeFileService(fileService: FileService) {
   serviceManager.remove(fileService.baseDir);
   fileService.dispose();
+  app.sftpBarItem.refreshTooltip();
 }
 
 export function findAllFileService(predictor: (x: FileService) => boolean): FileService[] {
