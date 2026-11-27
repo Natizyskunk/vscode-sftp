@@ -47,7 +47,7 @@ export default class RemoteExplorer {
       }
       const config = fileService.getConfig();
       const localPath = item.resource.fsPath;
-      const remotePath = toRemotePath(localPath, config.context, config.remotePath);
+      const remotePath = toRemotePath(localPath, fileService.baseDir, config.remotePath);
       item.resource = UResource.makeResource({
         remote: {
           host: config.host,
@@ -62,7 +62,7 @@ export default class RemoteExplorer {
   }
 
   reveal(item: ExplorerItem): Thenable<void> {
-    return item ? this._explorerView.reveal(item) : Promise.resolve();
+    return item ? this._explorerView.reveal(this._treeDataProvider.knownItem(item)) : Promise.resolve();
   }
 
   findRoot(remoteUri: vscode.Uri) {

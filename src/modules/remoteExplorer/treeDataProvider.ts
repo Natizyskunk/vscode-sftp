@@ -59,6 +59,10 @@ function dirFirstSort(fileA: ExplorerItem, fileB: ExplorerItem) {
   return fileA.isDirectory ? -1 : 1;
 }
 
+function withoutTrailingSlash(fsPath: string): string {
+  return fsPath.length > 1 ? fsPath.replace(/\/+$/, '') : fsPath;
+}
+
 export default class RemoteTreeData
   implements vscode.TreeDataProvider<ExplorerItem>, vscode.TextDocumentContentProvider {
   private _roots: ExplorerRoot[] | null;
@@ -71,9 +75,9 @@ export default class RemoteTreeData
   readonly onDidChangeTreeData: vscode.Event<ExplorerItem | undefined> = this._onDidChangeFolder.event;
   readonly onDidChange: vscode.Event<vscode.Uri> = this._onDidChangeFile.event;
 
-  async refresh(item?: ExplorerItem): Promise<any> {
+  async refresh(target?: ExplorerItem): Promise<any> {
     // refresh root
-    if (!item) {
+    if (!target) {
       // clear cache
       this._roots = null;
       this._rootsMap = null;
@@ -82,6 +86,28 @@ export default class RemoteTreeData
       return;
     }
 
+    // Callers don't wait for this; report problems instead of rejecting.
+    try {
+      await this._refreshItem(this.knownItem(target));
+    } catch (error) {
+      logger.error(error, 'refreshing the Remote Explorer');
+    }
+  }
+
+  /**
+   * The instance of `item` the tree has shown, if any. VS Code matches tree
+   * elements by identity, so firing a change for a newly built object with the
+   * same path does nothing.
+   */
+  knownItem(item: ExplorerItem): ExplorerItem {
+    const root = this.findRoot(item.resource.uri);
+    if (root && withoutTrailingSlash(item.resource.fsPath) === root.resource.fsPath) {
+      return root;
+    }
+    return this._map.get(item.resource.uri.query) || item;
+  }
+
+  private async _refreshItem(item: ExplorerItem) {
     if (item.isDirectory) {
       this._onDidChangeFolder.fire(item);
 
@@ -173,15 +199,16 @@ export default class RemoteTreeData
       .sort(dirFirstSort);
   }
 
-  async getParent(item: ExplorerChild): Promise<ExplorerItem> {
+  async getParent(item: ExplorerChild): Promise<ExplorerItem | undefined> {
     const resourceUri = item.resource.uri;
     const root = this.findRoot(resourceUri);
     if (!root) {
       throw new Error(`Can't find config for remote resource ${resourceUri}.`);
     }
 
-    if (item.resource.fsPath === root.resource.fsPath) {
-      return root;
+    // Roots are top-level elements: they have no parent.
+    if (withoutTrailingSlash(item.resource.fsPath) === root.resource.fsPath) {
+      return undefined;
     }
 
     const fspath = upath.dirname(item.resource.fsPath);
@@ -203,12 +230,14 @@ export default class RemoteTreeData
   }
 
   findRoot(uri: vscode.Uri): ExplorerRoot | null | undefined {
+    // The roots are built when the view is first shown; build them now if a lookup
+    // comes first (e.g. an upload refreshing the tree, or a preview document).
     if (!this._rootsMap) {
-      return null;
+      this._getRoots();
     }
 
     const rootId = UResource.makeResource(uri).remoteId;
-    return this._rootsMap.get(rootId);
+    return this._rootsMap ? this._rootsMap.get(rootId) : undefined;
   }
 
   async provideTextDocumentContent(
@@ -258,7 +287,8 @@ export default class RemoteTreeData
             host: config.host,
             port: config.port,
           },
-          fsPath: config.remotePath,
+          // Without a trailing slash, so it matches the dirname() of its children.
+          fsPath: withoutTrailingSlash(config.remotePath),
           remoteId: id,
         }),
         isDirectory: true,
