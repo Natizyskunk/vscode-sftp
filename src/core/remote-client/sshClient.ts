@@ -1,4 +1,4 @@
-import { Client } from 'ssh2';
+import { Client, SFTPWrapper } from 'ssh2';
 import upath from '../upath';
 import RemoteClient, { ErrorCode, ConnectOption, Config } from './remoteClient';
 import localFs from '../localFs';
@@ -8,7 +8,8 @@ import CustomError from '../customError';
 import { limitFileDescriptors, resolveFdLimit } from './fdLimiter';
 
 export default class SSHClient extends RemoteClient {
-  private sftp: any;
+  protected _client: Client;
+  private sftp: SFTPWrapper | undefined;
   private hoppingClients: SSHClient[];
 
   _initClient() {
@@ -88,11 +89,12 @@ export default class SSHClient extends RemoteClient {
     }
 
     await this._connectSSHClient(this._client, { ...lastOption, sock }, config);
-    this.sftp = await this._getSftp(this._client);
+    const sftp = await this._getSftp(this._client);
+    this.sftp = sftp;
 
     const fdLimit = resolveFdLimit(lastOption.limitOpenFilesOnRemote);
     if (fdLimit !== undefined) {
-      limitFileDescriptors(this.sftp, fdLimit);
+      limitFileDescriptors(sftp, fdLimit);
     }
   }
 

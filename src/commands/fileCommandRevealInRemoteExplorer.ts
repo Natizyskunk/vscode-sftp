@@ -9,6 +9,9 @@ export default checkFileCommand({
   getFileTarget: uriFromExplorerContextOrEditorContext,
 
   async handleFile({ target }) {
+    if (!app.remoteExplorer) {
+      throw new Error('The SFTP Remote Explorer is not available.');
+    }
     await app.remoteExplorer.reveal({
       resource: UResource.makeResource(target.remoteUri),
       isDirectory: false,

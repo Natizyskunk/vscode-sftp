@@ -9,6 +9,13 @@ export const ERROR_MSG_STREAM_INTERRUPT = 'sftp.stream.interrupt';
 
 export type FileHandle = unknown;
 
+/** The path functions a filesystem needs: `path` for local, `upath` (always '/') for remote. */
+export interface PathResolver {
+  join(...paths: string[]): string;
+  dirname(p: string): string;
+  basename(p: string, ext?: string): string;
+}
+
 export enum FileType {
   Directory = 1,
   File,
@@ -52,9 +59,9 @@ export default abstract class FileSystem {
     }
   }
 
-  pathResolver: any;
+  pathResolver: PathResolver;
 
-  constructor(pathResolver: any) {
+  constructor(pathResolver: PathResolver) {
     this.pathResolver = pathResolver;
   }
 

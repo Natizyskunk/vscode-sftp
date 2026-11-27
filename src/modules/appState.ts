@@ -1,6 +1,12 @@
+export interface StateSnapshot {
+  profile: string | null;
+}
+
+type Listener = (state: StateSnapshot) => void;
+
 class AppState {
   private _profile: string | null = null;
-  private _observer: (x: any) => void;
+  private _listeners: Listener[] = [];
 
   get profile(): string | null {
     return this._profile;
@@ -12,17 +18,24 @@ class AppState {
     }
 
     this._profile = newProfile;
-    this._observer(this.getStateSnapshot());
+    const snapshot = this.getStateSnapshot();
+    this._listeners.forEach(listener => listener(snapshot));
   }
 
-  getStateSnapshot() {
+  getStateSnapshot(): StateSnapshot {
     return {
       profile: this._profile,
     };
   }
 
-  subscribe(observer) {
-    this._observer = observer;
+  /** Call `listener` whenever the state changes. Returns a disposable that stops it. */
+  subscribe(listener: Listener): { dispose(): void } {
+    this._listeners.push(listener);
+    return {
+      dispose: () => {
+        this._listeners = this._listeners.filter(l => l !== listener);
+      },
+    };
   }
 }
 
