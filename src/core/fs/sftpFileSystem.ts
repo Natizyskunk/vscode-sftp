@@ -32,6 +32,19 @@ export default class SFTPFileSystem extends RemoteFileSystem {
     return this.getClient().getFsClient();
   }
 
+  /** Call an ssh2 SFTP method that takes an `(err, result)` callback. */
+  private call<T = void>(method: string, ...args: any[]): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      this.sftp[method](...args, (err: Error | undefined, result: T) => {
+        if (err) {
+          reject(err);
+          return;
+        }
+        resolve(result);
+      });
+    });
+  }
+
   toFileStat(stat): FileStats {
     return {
       type: FileSystem.getFileTypecharacter(stat),
@@ -55,16 +68,7 @@ export default class SFTPFileSystem extends RemoteFileSystem {
   }
 
   lstat(path: string): Promise<FileStats> {
-    return new Promise((resolve, reject) => {
-      this.sftp.lstat(path, (err, stat) => {
-        if (err) {
-          reject(err);
-          return;
-        }
-
-        resolve(this.toFileStat(stat));
-      });
-    });
+    return this.call<any>('lstat', path).then(stat => this.toFileStat(stat));
   }
 
   open(
@@ -72,31 +76,11 @@ export default class SFTPFileSystem extends RemoteFileSystem {
     flags: string,
     mode?: number
   ): Promise<SFTPFileDescriptor> {
-    return new Promise((resolve, reject) => {
-      this.sftp.open(path, flags, mode, (err, handle) => {
-        if (err) {
-          return reject(err);
-        }
-
-        resolve({
-          path,
-          handle,
-        });
-      });
-    });
+    return this.call<Buffer>('open', path, flags, mode).then(handle => ({ path, handle }));
   }
 
   close(fd: SFTPFileDescriptor): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.sftp.close(fd.handle, err => {
-        if (err) {
-          reject(err);
-          return;
-        }
-
-        resolve();
-      });
-    });
+    return this.call('close', fd.handle);
   }
 
   fstat(fd: SFTPFileDescriptor): Promise<FileStats> {
@@ -123,21 +107,12 @@ export default class SFTPFileSystem extends RemoteFileSystem {
   }
 
   futimes(fd: SFTPFileDescriptor, atime: number, mtime: number): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.sftp.futimes(
-        fd.handle,
-        this.toRemoteTimeInSecnonds(atime),
-        this.toRemoteTimeInSecnonds(mtime),
-        err => {
-          if (err) {
-            reject(err);
-            return;
-          }
-
-          resolve();
-        }
-      );
-    });
+    return this.call(
+      'futimes',
+      fd.handle,
+      this.toRemoteTimeInSecnonds(atime),
+      this.toRemoteTimeInSecnonds(mtime)
+    );
   }
 
   fchmod(fd: SFTPFileDescriptor, mode: number): Promise<void> {
@@ -185,28 +160,12 @@ export default class SFTPFileSystem extends RemoteFileSystem {
   }
 
   rename(srcPath: string, destPath: string): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.sftp.rename(srcPath, destPath, err => {
-        if (err) {
-          return reject(err);
-        }
-
-        resolve();
-      });
-    });
+    return this.call('rename', srcPath, destPath);
   }
 
   // See: https://github.com/mscdex/ssh2/issues/1054
   renameAtomic(srcPath: string, destPath: string): Promise<void> {
-    return new Promise((resolve, reject) => {
-      this.sftp.ext_openssh_rename(srcPath, destPath, err => {
-        if (err) {
-          return reject(err);
-        }
-
-        resolve();
-      });
-    });
+    return this.call('ext_openssh_rename', srcPath, destPath);
   }
 
   async put(input: Readable, path, option?: FileOption): Promise<void> {
@@ -233,39 +192,15 @@ export default class SFTPFileSystem extends RemoteFileSystem {
   }
 
   readlink(path: string): Promise<string> {
-    return new Promise((resolve, reject) => {
-      this.sftp.readlink(path, (err, linkString) => {
-        if (err) {
-          reject(err);
-          return;
-        }
-
-        resolve(linkString);
-      });
-    });
+    return this.call<string>('readlink', path);
   }
 
   symlink(targetPath: string, path: string): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      this.sftp.symlink(targetPath, path, err => {
-        if (err) {
-          reject(err);
-        }
-        resolve();
-      });
-    });
+    return this.call('symlink', targetPath, path);
   }
 
   mkdir(dir: string): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      this.sftp.mkdir(dir, err => {
-        if (err) {
-          reject(err);
-          return;
-        }
-        resolve();
-      });
-    });
+    return this.call('mkdir', dir);
   }
 
   async ensureDir(dir: string): Promise<void> {
@@ -310,32 +245,13 @@ export default class SFTPFileSystem extends RemoteFileSystem {
   }
 
   list(dir: string): Promise<FileEntry[]> {
-    return new Promise((resolve, reject) => {
-      this.sftp.readdir(dir, (err, result) => {
-        if (err) {
-          reject(err);
-          return;
-        }
-
-        const fileEntries = result.map(item =>
-          this.toFileEntry(this.pathResolver.join(dir, item.filename), item)
-        );
-        resolve(fileEntries);
-      });
-    });
+    return this.call<any[]>('readdir', dir).then(result =>
+      result.map(item => this.toFileEntry(this.pathResolver.join(dir, item.filename), item))
+    );
   }
 
   unlink(path: string): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      this.sftp.unlink(path, err => {
-        if (err) {
-          reject(err);
-          return;
-        }
-
-        resolve();
-      });
-    });
+    return this.call('unlink', path);
   }
 
   rmdir(path: string, recursive: boolean): Promise<void> {

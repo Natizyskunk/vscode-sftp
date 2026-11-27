@@ -40,7 +40,10 @@ export function createCommand(commandOption: CommandOption & { name: string }) {
   };
 }
 
-export function createFileCommand(commandOption: FileCommandOption & { name: string }) {
+function createFileCommandClass(
+  commandOption: FileCommandOption & { name: string },
+  contextsFor: (uri: Uri) => FileHandlerContext[]
+) {
   return class FileCommand extends Command {
     constructor() {
       super();
@@ -63,7 +66,7 @@ export function createFileCommand(commandOption: FileCommandOption & { name: str
       const targetList: Uri[] = Array.isArray(target) ? target : [target];
       const pendingTasks = targetList.map(async uri => {
         try {
-          await commandOption.handleFile(handleCtxFromUri(uri));
+          await Promise.all(contextsFor(uri).map(ctx => commandOption.handleFile(ctx)));
         } catch (error) {
           reportError(error);
         }
@@ -74,36 +77,12 @@ export function createFileCommand(commandOption: FileCommandOption & { name: str
   };
 }
 
+/** Runs the command for the active profile. */
+export function createFileCommand(commandOption: FileCommandOption & { name: string }) {
+  return createFileCommandClass(commandOption, uri => [handleCtxFromUri(uri)]);
+}
+
+/** Runs the command once for every profile. */
 export function createFileMultiCommand(commandOption: FileCommandOption & { name: string }) {
-  return class FileCommand extends Command {
-    constructor() {
-      super();
-      this.id = commandOption.id;
-      this.name = commandOption.name;
-    }
-
-    protected async doCommandRun(...args) {
-      if ((this.id === COMMAND_UPLOAD_FILE_TO_ALL_PROFILES || this.id === COMMAND_UPLOAD_FOLDER_TO_ALL_PROFILES)
-        && await window.showInformationMessage('Are you sure you want to upload to all profiles?', 'Yes', 'No').then(answer => answer !== 'Yes')) {
-        return;
-      }
-
-      const target = await commandOption.getFileTarget(...args);
-      if (!target) {
-        logger.warn(`The "${this.name}" command get canceled because of missing targets.`);
-        return;
-      }
-
-      const targetList: Uri[] = Array.isArray(target) ? target : [target];
-      const pendingTasks = targetList.map(async uri => {
-        try {
-          await Promise.all(allHandleCtxFromUri(uri).map(commandOption.handleFile));
-        } catch (error) {
-          reportError(error);
-        }
-      });
-
-      await Promise.all(pendingTasks);
-    }
-  };
+  return createFileCommandClass(commandOption, allHandleCtxFromUri);
 }

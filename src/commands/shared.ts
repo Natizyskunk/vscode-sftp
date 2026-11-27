@@ -5,6 +5,7 @@ import { getAllFileService } from '../modules/serviceManager';
 import { ExplorerItem } from '../modules/remoteExplorer';
 import { getActiveTextEditor } from '../host';
 import { listFiles, toLocalPath, simplifyPath } from '../helper';
+import { FileHandlerContext } from '../fileHandlers';
 
 function configIngoreFilterCreator(config) {
   if (!config || !config.ignore) {
@@ -159,3 +160,13 @@ export const selectFileFromAll = createFileSelector();
 
 // selected file from remote files expect ignored
 export const selectFile = createFileSelector(configIngoreFilterCreator);
+
+/**
+ * Run a file handler without the `ignore` config: for commands where the user
+ * explicitly picked the file or folder.
+ */
+export function withoutIgnore(
+  handler: (ctx: FileHandlerContext, option: { ignore: null }) => Promise<void>
+) {
+  return (ctx: FileHandlerContext) => handler(ctx, { ignore: null });
+}

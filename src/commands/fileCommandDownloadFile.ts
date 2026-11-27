@@ -1,13 +1,11 @@
 import { COMMAND_DOWNLOAD_FILE } from '../constants';
 import { downloadFile } from '../fileHandlers';
-import { uriFromExplorerContextOrEditorContext } from './shared';
+import { uriFromExplorerContextOrEditorContext, withoutIgnore } from './shared';
 import { checkFileCommand } from './abstract/createCommand';
 
 export default checkFileCommand({
   id: COMMAND_DOWNLOAD_FILE,
   getFileTarget: uriFromExplorerContextOrEditorContext,
 
-  async handleFile(ctx) {
-    await downloadFile(ctx, { ignore: null });
-  },
+  handleFile: withoutIgnore(downloadFile),
 });
