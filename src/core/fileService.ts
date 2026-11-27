@@ -15,7 +15,6 @@ import { createRemoteIfNoneExist, removeRemoteFs, remoteFsKey } from './remoteFs
 import TransferTask from './transferTask';
 import localFs from './localFs';
 
-type Omit<T, U> = Pick<T, Exclude<keyof T, U>>;
 
 interface Root {
   name: string;
@@ -190,7 +189,7 @@ function mergeConfigWithExternalRefer(
     const remoteMap = getUserSetting(SETTING_KEY_REMOTE);
     const remote = remoteMap.get<Record<string, any>>(config.remote);
     if (!remote) {
-      throw new Error(`Can\'t not find remote "${config.remote}"`);
+      throw new Error(`Can't find remote "${config.remote}"`);
     }
     const remoteKeyMapping = new Map([['scheme', 'protocol']]);
 
@@ -423,7 +422,7 @@ export default class FileService {
   }
 
   createTransferScheduler(concurrency): TransferScheduler {
-    const fileService = this;
+    const removeSelf = () => this._removeScheduler(transferScheduler);
     const scheduler = new Scheduler({
       autoStart: false,
       concurrency,
@@ -460,7 +459,7 @@ export default class FileService {
         }
 
         if (scheduler.size <= 0) {
-          fileService._removeScheduler(transferScheduler);
+          removeSelf();
           return Promise.resolve();
         }
 
@@ -468,7 +467,7 @@ export default class FileService {
           runningPromise = new Promise(resolve => {
             scheduler.onIdle(() => {
               runningPromise = null;
-              fileService._removeScheduler(transferScheduler);
+              removeSelf();
               resolve();
             });
             scheduler.start();
@@ -477,7 +476,7 @@ export default class FileService {
         return runningPromise;
       },
     };
-    fileService._storeScheduler(transferScheduler);
+    this._storeScheduler(transferScheduler);
 
     return transferScheduler;
   }

@@ -45,10 +45,10 @@ function maskConfig(config) {
 
 function normalizePathForTrie(pathname) {
   if (isWindows) {
-    const device = pathname.substr(0, 2);
+    const device = pathname.slice(0, 2);
     if (device.charAt(1) === ':') {
       // lowercase drive letter
-      pathname = pathname[0].toLowerCase() + pathname.substr(1);
+      pathname = pathname[0].toLowerCase() + pathname.slice(1);
     }
   }
 

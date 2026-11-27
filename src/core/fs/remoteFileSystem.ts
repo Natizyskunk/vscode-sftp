@@ -77,32 +77,20 @@ export default abstract class RemoteFileSystem extends FileSystem {
   }
 
   async readFile(path: string, option?: FileOption): Promise<string | Buffer> {
-    return new Promise<string | Buffer>(async (resolve, reject) => {
-      let stream;
-      try {
-        stream = await this.get(path, option);
-      } catch (error) {
-        return reject(error);
-      }
+    const stream = await this.get(path, option);
 
+    return new Promise<string | Buffer>((resolve, reject) => {
       // Uint8Array[] rather than Buffer[]: with jest's types loaded, @types/node 14's Buffer
       // no longer matches TypeScript's Uint8Array. Buffer.concat accepts Uint8Array[] either way.
       const arr: Uint8Array[] = [];
-      const onData = chunk => {
+      stream.on('data', chunk => {
         arr.push(chunk);
-      };
-      const onEnd = err => {
-        if (err) {
-          return reject(err);
-        }
-
+      });
+      stream.on('error', reject);
+      stream.on('end', () => {
         const buffer = Buffer.concat(arr);
         resolve(option && option.encoding ? buffer.toString(option.encoding as BufferEncoding) : buffer);
-      };
-
-      stream.on('data', onData);
-      stream.on('error', onEnd);
-      stream.on('end', onEnd);
+      });
     });
   }
 

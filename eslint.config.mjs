@@ -5,7 +5,8 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['dist/**', 'out/**', 'node_modules/**', '_debug/**'],
+    // git.d.ts is a copy of the type definitions shipped by VS Code's Git extension.
+    ignores: ['dist/**', 'out/**', 'node_modules/**', '_debug/**', 'src/modules/git/git.d.ts'],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
