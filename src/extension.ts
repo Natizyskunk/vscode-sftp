@@ -10,6 +10,7 @@ import { tryLoadConfigs } from './modules/config';
 import { getAllFileService, findAllFileService, createFileService, disposeFileService } from './modules/serviceManager';
 import { getWorkspaceFolders, setContextValue } from './host';
 import RemoteExplorer from './modules/remoteExplorer';
+import { buildStatusBarMenu } from './ui/statusBarMenu';
 
 async function setupWorkspaceFolder(dir: string) {
   try {
@@ -23,8 +24,15 @@ async function setupWorkspaceFolder(dir: string) {
   }
 }
 
+/** All profiles of all configs, each once. */
+function allProfiles(): string[] {
+  const profiles = ([] as string[]).concat(...getAllFileService().map(service => service.getAvailableProfiles()));
+  return Array.from(new Set(profiles));
+}
+
 function enable() {
   setContextValue('enabled', true);
+  app.sftpBarItem.setTooltip(() => buildStatusBarMenu(allProfiles(), app.state.profile));
   app.sftpBarItem.show();
 }
 

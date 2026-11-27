@@ -16,6 +16,8 @@ export const COMMAND_TOGGLE_OUTPUT = 'sftp.toggleOutput';
 // commands in package.json
 export const COMMAND_CONFIG = 'sftp.config';
 export const COMMAND_SET_PROFILE = 'sftp.setProfile';
+// Internal (not in the command palette): clicking the status bar item.
+export const COMMAND_STATUS_BAR_CLICK = 'sftp.statusBarClick';
 export const COMMAND_CANCEL_ALL_TRANSFER = 'sftp.cancelAllTransfer';
 export const COMMAND_OPEN_CONNECTION_IN_TERMINAL = 'sftp.openConnectInTerminal';
 
