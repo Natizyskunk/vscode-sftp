@@ -8,7 +8,6 @@ import {
   fileOperations,
 } from '../../core';
 import { FileHandleOption } from '../option';
-import { flatten } from '../../utils';
 import logger from '../../logger';
 import { getOpenTextDocuments } from '../../host';
 
@@ -215,6 +214,20 @@ async function _sync(
   }
 
   const altDirection = getAltDirection(transferDirection);
+
+  // With bothDiretions, newer files on the target side are copied back. That transfer
+  // must also swap the filesystems, not just the paths.
+  const configFor = (reverse: boolean) =>
+    reverse
+      ? { ...config, srcFs: targetFs, targetFs: srcFs, transferDirection: altDirection }
+      : config;
+  // A copy back to local is a download: like sync2Local, it doesn't apply
+  // filePerm/dirPerm and doesn't preserve the target mode.
+  const optionFor = (reverse: boolean): SyncOption =>
+    reverse && altDirection === TransferDirection.REMOTE_TO_LOCAL
+      ? { ...transferOption, filePerm: undefined, dirPerm: undefined, perserveTargetMode: false }
+      : transferOption;
+
   const syncFiles = (srcFileEntries: FileEntry[], desFileEntries: FileEntry[]) => {
     const srcFileTable = toHash(srcFileEntries, 'id', fileEntry => ({
       ...fileEntry,
@@ -226,8 +239,9 @@ async function _sync(
       id: fileEntry.name,
     }));
 
-    const file2trans: [string, string, TransferDirection, InternalTransferOption][] = [];
-    const dir2trans: [string, string][] = [];
+    // `reverse` marks entries that go from target to source (only with bothDiretions).
+    const file2trans: [string, string, boolean, InternalTransferOption][] = [];
+    const dir2trans: [string, string, boolean][] = [];
     const dir2sync: [string, string][] = [];
 
     const fileMissed: string[] = [];
@@ -246,7 +260,7 @@ async function _sync(
 
         let from: FileEntry = srcFile;
         let to: FileEntry = desFile;
-        let direction: TransferDirection = transferDirection;
+        let reverse = false;
         switch (from.type) {
           case FileType.Directory:
             dir2sync.push([from.fspath, to.fspath]);
@@ -258,7 +272,7 @@ async function _sync(
               if (desFile.mtime > srcFile.mtime) {
                 from = desFile;
                 to = srcFile;
-                direction = altDirection;
+                reverse = true;
               }
             }
 
@@ -273,9 +287,9 @@ async function _sync(
               file2trans.push([
                 from.fspath,
                 to.fspath,
-                direction,
+                reverse,
                 {
-                  ...transferOption,
+                  ...optionFor(reverse),
                   mode: to.mode, // prefer target mode
                   mtime: from.mtime,
                   atime: from.atime,
@@ -297,14 +311,14 @@ async function _sync(
       const fspath = targetFs.pathResolver.join(targetFsPath, srcFile.name);
       switch (srcFile.type) {
         case FileType.Directory:
-          dir2trans.push([srcFile.fspath, fspath]);
+          dir2trans.push([srcFile.fspath, fspath, false]);
           break;
         case FileType.File:
         case FileType.SymbolicLink:
           file2trans.push([
             srcFile.fspath,
             fspath,
-            transferDirection,
+            false,
             {
               ...transferOption,
               fallbackMode: srcFile.mode,
@@ -326,16 +340,16 @@ async function _sync(
           const fspath = srcFs.pathResolver.join(srcFsPath, file.name);
           switch (file.type) {
             case FileType.Directory:
-              dir2trans.push([file.fspath, fspath]);
+              dir2trans.push([file.fspath, fspath, true]);
               break;
             case FileType.File:
             case FileType.SymbolicLink:
               file2trans.push([
                 file.fspath,
                 fspath,
-                altDirection,
+                true,
                 {
-                  ...transferOption,
+                  ...optionFor(true),
                   fallbackMode: file.mode,
                   mtime: file.mtime,
                   atime: file.atime,
@@ -350,6 +364,9 @@ async function _sync(
     } else if (transferOption.delete) {
       Object.keys(desFileTable).forEach(id => {
         const file = desFileTable[id];
+        if (transferOption.ignore && transferOption.ignore(file.fspath)) {
+          return;
+        }
         deleted.push(file);
         switch (file.type) {
           case FileType.Directory:
@@ -365,15 +382,15 @@ async function _sync(
       });
     }
 
-    // side-effect
-    fileMissed.forEach(file => removeFile(file, targetFs, FileType.File, transferOption));
-    dirMissed.forEach(file => removeFile(file, targetFs, FileType.Directory, transferOption));
+    const removePromise = [
+      ...fileMissed.map(file => removeFile(file, targetFs, FileType.File, transferOption)),
+      ...dirMissed.map(file => removeFile(file, targetFs, FileType.Directory, transferOption)),
+    ];
 
-    const transFilePromise = file2trans.map(([src, target, direction, option]) =>
+    const transFilePromise = file2trans.map(([src, target, reverse, option]) =>
       transferFile(
         {
-          ...config,
-          transferDirection: direction,
+          ...configFor(reverse),
           transferOption: option,
           srcFsPath: src,
           targetFsPath: target,
@@ -383,10 +400,11 @@ async function _sync(
       )
     );
 
-    const transDirPromise = dir2trans.map(([src, target]) =>
+    const transDirPromise = dir2trans.map(([src, target, reverse]) =>
       transferFolder(
         {
-          ...config,
+          ...configFor(reverse),
+          transferOption: optionFor(reverse),
           srcFsPath: src,
           targetFsPath: target,
         },
@@ -406,14 +424,21 @@ async function _sync(
       )
     );
 
-    return Promise.all([...transFilePromise, ...transDirPromise, ...syncPromise]).then(flatten);
+    return Promise.all([...removePromise, ...transFilePromise, ...transDirPromise, ...syncPromise]);
   };
 
   // create dir here so we don't have to ensure it for children files.
   await targetFs.ensureDir(targetFsPath);
 
   const files = await Promise.all([
-    srcFs.list(srcFsPath).catch(err => []),
+    // If the source can't be listed (missing folder, permissions, lost connection),
+    // stop here. Treating it as empty would make `delete` remove everything on the target.
+    srcFs.list(srcFsPath).catch(err => {
+      throw new Error(`Can't list ${srcFsPath}, so this folder was not synced (nothing was deleted): ${err.message}`);
+    }),
+    // The target was just created by ensureDir, so a failure here means it is empty
+    // (some FTP servers answer LIST on an empty folder with an error). That can only
+    // lead to transfers, never to deletions.
     targetFs.list(targetFsPath).catch(err => []),
   ]);
   await syncFiles(...files);
