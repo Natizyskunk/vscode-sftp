@@ -20,9 +20,8 @@ export interface ConnectOption {
   limitOpenFilesOnRemote?: boolean | number;
 
   // ftp-only
-  secure?: any;
+  secure?: boolean | 'implicit';
   secureOptions?: object;
-  passive?: boolean;
 }
 
 export enum ErrorCode {

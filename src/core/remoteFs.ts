@@ -55,16 +55,16 @@ class KeepAliveRemoteFs {
       };
       FsConstructor = SFTPFileSystem;
     } else if (option.protocol === 'ftp') {
-      connectOption.debug = function debug(str) {
-        const log = str.match(/^\[connection\] (>|<) (.*?)(\\r\\n)?$/);
+      connectOption.debug = function debug(str: string) {
+        // basic-ftp logs commands as "> CMD" (passwords already masked) and
+        // server responses as "< 123 text", possibly several lines at once.
+        const message = str.trim();
+        if (!message) return;
 
-        if (!log) return;
+        // Don't flood the log with keepalive traffic.
+        if (/^> NOOP$/.test(message) || /^< 200 NOOP/i.test(message)) return;
 
-        if (log[2].match(/200 NOOP/)) return;
-
-        if (log[2].match(/^PASS /)) log[2] = 'PASS ******';
-
-        logger.debug(`${log[1]} ${log[2]}`);
+        logger.debug(message);
       };
       FsConstructor = FTPFileSystem;
     } else {

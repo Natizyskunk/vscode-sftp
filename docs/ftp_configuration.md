@@ -1,8 +1,8 @@
 ## FTP(s) configuration
 
 ### secure
-Set to true for both control and data connection encryption. <br>
-Set to `control` for control encryption only, or `implicit` for implicitly encrypted control connection (this mode is deprecated in modern times, but usually uses port 990).
+Set to `true` for explicit FTPS (AUTH TLS), which encrypts both the control and data connections. <br>
+Set to `implicit` for implicitly encrypted connections (this mode is deprecated in modern times, but usually uses port 990).
 
 | Key | Value | Default |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Set to `control` for control encryption only, or `implicit` for implicitly encry
 
 ```json
 {
-  "secure": control
+  "secure": true
 }
 ```
 

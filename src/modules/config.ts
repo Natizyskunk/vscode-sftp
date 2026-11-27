@@ -8,66 +8,52 @@ import { showTextDocument } from '../host';
 
 const nullable = schema => schema.optional().allow(null);
 
-const configScheme = {
+// `.unsafe()` keeps accepting numbers above 2^53 for the non-integer fields, as joi 10 did.
+const configScheme = Joi.object({
   name: Joi.string(),
-
   context: Joi.string(),
   protocol: Joi.any().valid('sftp', 'ftp', 'local'),
-
   host: Joi.string().required(),
   port: Joi.number().integer(),
   connectTimeout: Joi.number().integer(),
   username: Joi.string().required(),
   password: nullable(Joi.string()),
-
   agent: nullable(Joi.string()),
   privateKeyPath: nullable(Joi.string()),
   passphrase: nullable(Joi.string().allow(true)),
-  interactiveAuth: Joi.alternatives([
-    Joi.boolean(),
-    Joi.array()
-      .items(Joi.string()),
-  ]).optional(),
+  interactiveAuth: Joi.alternatives()
+    .try(Joi.boolean(), Joi.array().items(Joi.string()))
+    .optional(),
   algorithms: Joi.any(),
   sshConfigPath: Joi.string(),
   sshCustomParams: Joi.string(),
-
-  secure: Joi.any().valid(true, false, 'control', 'implicit'),
+  secure: Joi.any().valid(true, false, 'implicit'),
   secureOptions: nullable(Joi.object()),
-  passive: Joi.boolean(),
-
   remotePath: Joi.string().required(),
   uploadOnSave: Joi.boolean(),
   useTempFile: Joi.boolean(),
   openSsh: Joi.boolean(),
   downloadOnOpen: Joi.boolean().allow('confirm'),
-
-  ignore: Joi.array()
-    .min(0)
-    .items(Joi.string()),
+  ignore: Joi.array().min(0).items(Joi.string()),
   ignoreFile: Joi.string(),
-  watcher: {
+  watcher: Joi.object({
     files: Joi.string().allow(false, null),
     autoUpload: Joi.boolean(),
     autoDelete: Joi.boolean(),
-  },
+  }),
   concurrency: Joi.number().integer(),
-
-  syncOption: {
+  syncOption: Joi.object({
     delete: Joi.boolean(),
     skipCreate: Joi.boolean(),
     ignoreExisting: Joi.boolean(),
     update: Joi.boolean(),
-  },
-  remoteTimeOffsetInHours: Joi.number(),
-
-  remoteExplorer: {
-    filesExclude: Joi.array()
-      .min(0)
-      .items(Joi.string()),
-    order: Joi.number(),
-  },
-};
+  }),
+  remoteTimeOffsetInHours: Joi.number().unsafe(),
+  remoteExplorer: Joi.object({
+    filesExclude: Joi.array().min(0).items(Joi.string()),
+    order: Joi.number().unsafe(),
+  }),
+});
 
 const defaultConfig = {
   // common
@@ -106,7 +92,6 @@ const defaultConfig = {
   // ftp
   secure: false,
   // secureOptions,
-  // passive: false,
   remoteTimeOffsetInHours: 0,
 
   remoteExplorer: {
@@ -126,14 +111,9 @@ function getConfigPath(basePath) {
 }
 
 export function validateConfig(config) {
-  const { error } = Joi.validate(config, configScheme, {
+  const { error } = configScheme.validate(config, {
     allowUnknown: true,
     convert: false,
-    language: {
-      object: {
-        child: '!!prop "{{!child}}" fails because {{reason}}',
-      },
-    },
   });
   return error;
 }

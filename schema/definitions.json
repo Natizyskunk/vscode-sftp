@@ -311,8 +311,8 @@
     "type": "object",
     "properties": {
       "secure": {
-        "type": ["string", "boolean"],
-        "description": "Set to true for both control and data connection encryption, 'control' for control connection encryption only, or 'implicit' for\nimplicitly encrypted control connection (this mode is deprecated in modern times, but usually uses port 990).",
+        "enum": [true, false, "implicit"],
+        "description": "Set to true for explicit FTPS (AUTH TLS) on both control and data connections, or 'implicit' for\nimplicitly encrypted connections (this mode is deprecated in modern times, but usually uses port 990).",
         "default": false
       },
       "secureOptions": {
