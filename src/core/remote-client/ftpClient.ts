@@ -31,7 +31,7 @@ export default class FTPClient extends RemoteClient {
   }
 
   _hasProvideAuth(connectOption: ConnectOption) {
-    // tslint:disable-next-line triple-equals
+    // eslint-disable-next-line eqeqeq
     return connectOption.password != undefined;
   }
 

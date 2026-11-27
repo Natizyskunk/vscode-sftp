@@ -85,7 +85,7 @@ function toNumMode(info: FileInfo): number {
   if (!info.permissions) return DEFAULT_MODE;
 
   const { user, group, world } = info.permissions;
-  return (user << 6) | (group << 3) | world;
+  return (user << 6) | (group << 3) | world; // eslint-disable-line no-bitwise
 }
 
 function toFileType(type: FtpFileType): FileType {
