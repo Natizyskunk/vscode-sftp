@@ -104,9 +104,7 @@ The fork is to be made ready for publishing under its own name. Natizyskunk refe
 There are hardly any tests today (4 suites, mostly local filesystem only). Suggested approach:
 
 - **Unit tests** for the pure logic: sync decisions in `transfer.ts` (with *two different* filesystems, so bugs like #2 are caught), config merging/validation, path helpers, the trie, and FTP list-date parsing (`parseListDate`).
-- **Integration tests against real servers**, started by the test run itself, without Docker:
-  - FTP/FTPS: [`ftp-srv`](https://www.npmjs.com/package/ftp-srv) (Node) or `pyftpdlib` (Python, supports TLS). A throwaway smoke test with pyftpdlib was used to verify the basic-ftp switch, covering connect, wrong password, ensureDir, put/get (also 5 MB and empty files), list/lstat, chmod, MFMT, rename, unlink, rmdir, 20 concurrent operations, relative paths, TransferTask upload/download (also with `useTempFile`), cancel, server disconnect mid-transfer, and explicit FTPS. It can be turned into the real suite.
-  - SFTP: `ssh2` ships a server implementation that can run in-process.
+- **Integration tests against real servers:** *done for the filesystem layer.* `test/integration/` starts an FTP(S) server (ftp-srv) and an SFTP server (built on ssh2's `Server`) in-process on free ports, so they run with `npm test` without Docker or Python. They cover the FTP and SFTP filesystems, TransferTask, cancel and disconnect handling, FTPS, and `limitOpenFilesOnRemote`. To be extended with sync and the file handlers.
 - **Extension tests** (`@vscode/test-electron`) for commands and the remote explorer, at least smoke-level.
 - Run everything in CI (GitHub Actions) on Linux, macOS and Windows, since several bugs are platform-specific (#27).
 
