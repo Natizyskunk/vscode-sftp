@@ -15,12 +15,20 @@ jest.mock('vscode', () => ({
 import { buildStatusBarMenu } from '../statusBarMenu';
 
 // Markdown links [text](command:id?args); the text may contain backslash-escaped characters.
-const links = (markdown: string) =>
-  Array.from(markdown.matchAll(/\[((?:\\.|[^\]\\])*)\]\(command:([^)?]*)(?:\?([^)]*))?\)/g)).map(([, label, command, args]) => ({
-    label: label.replace(/\\(.)/g, '$1'),
-    command,
-    args: args ? JSON.parse(decodeURIComponent(args)) : undefined,
-  }));
+function links(markdown: string) {
+  const re = /\[((?:\\.|[^\]\\])*)\]\(command:([^)?]*)(?:\?([^)]*))?\)/g;
+  const result: Array<{ label: string; command: string; args: unknown }> = [];
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(markdown))) {
+    const [, label, command, args] = match;
+    result.push({
+      label: label.replace(/\\(.)/g, '$1'),
+      command,
+      args: args ? JSON.parse(decodeURIComponent(args)) : undefined,
+    });
+  }
+  return result;
+}
 
 describe('status bar hover menu', () => {
   test('lists the four actions, then every profile with the active one checked', () => {
