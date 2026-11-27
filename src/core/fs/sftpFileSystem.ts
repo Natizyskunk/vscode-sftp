@@ -175,17 +175,13 @@ export default class SFTPFileSystem extends RemoteFileSystem {
     })
   }
 
-  get(path, option?: FileOption): Promise<Readable> {
-    return new Promise((resolve, reject) => {
-      // const opt = { ...option, autoDestroy: false };
-      try {
-        // const stream = this.sftp.createReadStream(path, opt);
-        const stream = this.sftp.createReadStream(path, option);
-        resolve(stream);
-      } catch (err) {
-        reject(err);
-      }
-    });
+  async get(path, option?: FileOption): Promise<Readable> {
+    const stream: Readable = this.sftp.createReadStream(path, option);
+    // Keep a listener so an early read error can't crash the extension host
+    // before the consumer has attached its own.
+    stream.once('error', () => undefined);
+    // With a given handle the stream is already open and emits no 'open' event.
+    return option && (option as any).handle ? stream : FileSystem.waitForOpen(stream);
   }
 
   rename(srcPath: string, destPath: string): Promise<void> {
