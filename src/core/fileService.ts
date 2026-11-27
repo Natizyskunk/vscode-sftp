@@ -1,7 +1,7 @@
 import { EventEmitter } from 'events';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as sshConfig from 'ssh-config';
+import SSHConfig from 'ssh-config';
 import app from '../app';
 import logger from '../logger';
 import { getUserSetting } from '../host';
@@ -235,14 +235,13 @@ function mergeConfigWithExternalRefer(
     return copyed;
   }
 
-  const parsedSSHConfig = sshConfig.parse(sshConfigContent);
-  const section = parsedSSHConfig.find({
-    Host: copyed.host,
+  // compute() applies every matching Host section (including wildcards like `Host *`),
+  // first value wins, exactly like ssh does. It only returns values from the file.
+  // matchExec: false so `Match exec` lines never run shell commands.
+  const computed = SSHConfig.parse(sshConfigContent).compute(copyed.host, {
+    ignoreCase: true,
+    matchExec: false,
   });
-
-  if (section === null) {
-    return copyed;
-  }
 
   const mapping = new Map([
     ['hostname', 'host'],
@@ -253,19 +252,19 @@ function mergeConfigWithExternalRefer(
     ['connecttimeout', 'connTimeout'],
   ]);
 
-  section.config.forEach(line => {
-    if (!line.param) {
+  Object.keys(computed).forEach(param => {
+    const key = mapping.get(param);
+    if (key === undefined) {
       return;
     }
 
-    const key = mapping.get(line.param.toLowerCase());
-
-    if (key !== undefined) {
-      if (key === 'host') {
-        copyed[key] = line.value;
-      } else {
-        setConfigValue(copyed, key, line.value);
-      }
+    // Repeatable directives (e.g. IdentityFile) come as arrays; the first one wins.
+    const rawValue = computed[param];
+    const value = Array.isArray(rawValue) ? rawValue[0] : rawValue;
+    if (key === 'host') {
+      copyed[key] = value;
+    } else {
+      setConfigValue(copyed, key, value);
     }
   });
 
