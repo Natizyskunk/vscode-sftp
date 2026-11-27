@@ -49,6 +49,11 @@ const configScheme = Joi.object({
     update: Joi.boolean(),
   }),
   remoteTimeOffsetInHours: Joi.number().unsafe(),
+  remote: Joi.string(),
+  defaultProfile: Joi.string(),
+  filePerm: Joi.alternatives().try(Joi.string(), Joi.number().integer()),
+  dirPerm: Joi.alternatives().try(Joi.string(), Joi.number().integer()),
+  limitOpenFilesOnRemote: Joi.alternatives().try(Joi.boolean(), Joi.number().integer()),
   remoteExplorer: Joi.object({
     filesExclude: Joi.array().min(0).items(Joi.string()),
     order: Joi.number().unsafe(),
@@ -73,10 +78,19 @@ const defaultConfig = {
   },
 };
 
-function mergedDefault(config) {
+/**
+ * Fill in defaults for everything the config (after `remote` and ~/.ssh/config have been
+ * applied) leaves unset. `remoteExplorer` is merged key by key, so setting one of its
+ * options doesn't drop the default of the other.
+ */
+export function withDefaults<T extends { remoteExplorer?: object }>(config: T): T {
   return {
     ...defaultConfig,
     ...config,
+    remoteExplorer: {
+      ...defaultConfig.remoteExplorer,
+      ...config.remoteExplorer,
+    },
   };
 }
 
@@ -94,8 +108,9 @@ export function validateConfig(config) {
 
 export function readConfigsFromFile(configPath): Promise<any[]> {
   return fse.readJson(configPath).then(config => {
-    const configs = Array.isArray(config) ? config : [config];
-    return configs.map(mergedDefault);
+    // Defaults are applied later (withDefaults), after the `remote` user setting and
+    // ~/.ssh/config, so those can fill in values the file leaves out.
+    return Array.isArray(config) ? config : [config];
   });
 }
 

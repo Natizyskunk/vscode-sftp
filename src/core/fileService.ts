@@ -7,6 +7,7 @@ import logger from '../logger';
 import { getUserSetting } from '../host';
 import { replaceHomePath, resolvePath } from '../helper';
 import { SETTING_KEY_REMOTE } from '../constants';
+import { withDefaults } from '../modules/config';
 import upath from './upath';
 import Ignore from './ignore';
 import { FileSystem } from './fs';
@@ -172,11 +173,7 @@ function chooseDefaultPort(protocol) {
 
 function setConfigValue(config, key, value) {
   if (config[key] === undefined) {
-    if (key === 'port') {
-      config[key] = parseInt(value, 10);
-    } else {
-      config[key] = value;
-    }
+    config[key] = value;
   }
 }
 
@@ -207,7 +204,8 @@ function mergeConfigWithExternalRefer(
     });
   }
 
-  if (config.protocol !== 'sftp') {
+  // Defaults aren't applied yet: a config without `protocol` is SFTP.
+  if ((copied.protocol || 'sftp') !== 'sftp') {
     return copied;
   }
 
@@ -241,13 +239,21 @@ function mergeConfigWithExternalRefer(
     matchExec: false,
   });
 
+  // ssh_config option -> our option. Times in ssh_config are in seconds, ours in ms.
   const mapping = new Map([
     ['hostname', 'host'],
     ['port', 'port'],
     ['user', 'username'],
     ['identityfile', 'privateKeyPath'],
-    ['serveraliveinterval', 'keepalive'],
-    ['connecttimeout', 'connTimeout'],
+    ['serveraliveinterval', 'keepaliveInterval'],
+    ['serveralivecountmax', 'keepaliveCountMax'],
+    ['connecttimeout', 'connectTimeout'],
+  ]);
+  const toNumber = new Map<string, (value: string) => number>([
+    ['port', value => parseInt(value, 10)],
+    ['keepaliveInterval', value => parseInt(value, 10) * 1000],
+    ['keepaliveCountMax', value => parseInt(value, 10)],
+    ['connectTimeout', value => parseInt(value, 10) * 1000],
   ]);
 
   Object.keys(computed).forEach(param => {
@@ -258,9 +264,14 @@ function mergeConfigWithExternalRefer(
 
     // Repeatable directives (e.g. IdentityFile) come as arrays; the first one wins.
     const rawValue = computed[param];
-    const value = Array.isArray(rawValue) ? rawValue[0] : rawValue;
+    const first = Array.isArray(rawValue) ? rawValue[0] : rawValue;
+    const convert = toNumber.get(key);
+    const value = convert ? convert(first) : first;
+    if (convert && isNaN(value as number)) {
+      return;
+    }
     if (key === 'host') {
-      copied[key] = value;
+      copied.host = first;
     } else {
       setConfigValue(copied, key, value);
     }
@@ -273,7 +284,7 @@ function getCompleteConfig(
   config: FileServiceConfig,
   workspace: string
 ): FileServiceConfig {
-  const mergedConfig = mergeConfigWithExternalRefer(config);
+  const mergedConfig = withDefaults(mergeConfigWithExternalRefer(config));
 
   if (mergedConfig.agent && mergedConfig.privateKeyPath) {
     logger.warn(

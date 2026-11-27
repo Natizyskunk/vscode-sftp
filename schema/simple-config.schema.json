@@ -1,3 +1,16 @@
 {
-  "oneOf": [{ "$ref": "sftp.schema.json" }, { "$ref": "ftp.schema.json" }]
+  "if": {
+    "properties": {
+      "protocol": {
+        "const": "ftp"
+      }
+    },
+    "required": ["protocol"]
+  },
+  "then": {
+    "$ref": "ftp.schema.json"
+  },
+  "else": {
+    "$ref": "sftp.schema.json"
+  }
 }

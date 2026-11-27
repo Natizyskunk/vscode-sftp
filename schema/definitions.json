@@ -21,7 +21,7 @@
           "autoUpload": {
             "type": "boolean",
             "description": "upload when file changed.",
-            "default": true
+            "default": false
           },
           "autoDelete": {
             "type": "boolean",
@@ -40,8 +40,7 @@
         "type": "string",
         "description": "Profile name you want to set as default."
       }
-    },
-    "required": ["name"]
+    }
   },
   "option": {
     "type": "object",
@@ -68,7 +67,7 @@
       "downloadOnOpen": {
         "enum": ["confirm", true, false],
         "description": "True to download when a file opens.",
-        "default": "confirm"
+        "default": false
       },
       "syncOption": {
         "type": "object",
@@ -77,22 +76,22 @@
           "delete": {
             "type": "boolean",
             "description": "Delete extraneous files from dest dirs.",
-            "default": true
+            "default": false
           },
           "skipCreate": {
             "type": "boolean",
             "description": "Skip creating new files on dest.",
-            "default": true
+            "default": false
           },
           "ignoreExisting": {
             "type": "boolean",
             "description": "Skip updating files that exist on dest.",
-            "default": true
+            "default": false
           },
           "update": {
             "type": "boolean",
             "description": "Update the dest only if a newer version is on the src filesystem.",
-            "default": true
+            "default": false
           }
         }
       },
@@ -135,13 +134,32 @@
         "description": "The number of hours difference between the local machine and remote/server. (remote minus local)"
       },
       "limitOpenFilesOnRemote": {
-        "enum": ["number", true],
         "description": "Limit the open file descriptors to the specific number in a remote server. Set to true for using default limit(222). Do not set this unless you have to.",
-        "default": true
+        "default": true,
+        "oneOf": [
+          {
+            "type": "number",
+            "minimum": 127
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "concurrency": {
+        "type": "number",
+        "description": "Concurrency number."
+      },
+      "filePerm": {
+        "type": ["string", "number"],
+        "description": "Permissions (octal, e.g. \"644\") to set on uploaded files. Default: keep the mode of the existing remote file."
+      },
+      "dirPerm": {
+        "type": ["string", "number"],
+        "description": "Permissions (octal, e.g. \"755\") to set on remote folders created by uploads."
       }
     }
   },
-
   "host": {
     "properties": {
       "host": {
@@ -295,10 +313,6 @@
       "sshConfigPath": {
         "type": "string",
         "description": "Absolute path to your SSH configuration file (eg. ~/.ssh/config)"
-      },
-      "concurrency": {
-        "type": "number",
-        "description": "Concurrency number."
       },
       "sshCustomParams": {
         "type": "string",

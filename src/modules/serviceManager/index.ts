@@ -18,26 +18,26 @@ const serviceManager = new Trie<FileService>(
   }
 );
 
-function maskConfig(config) {
+const SECRET_KEYS = ['username', 'password', 'passphrase'];
+const MASK = '******';
+
+/** A copy of `config` for logging, with credentials masked at any depth (profiles, hop). */
+export function maskConfig(config: any): any {
+  if (Array.isArray(config)) {
+    return config.map(maskConfig);
+  }
+  if (!config || typeof config !== 'object') {
+    return config;
+  }
   const copy = {};
-  const MASK = '******';
   Object.keys(config).forEach(key => {
-    const configValue = config[key];
-    switch (key) {
-      case 'username':
-      case 'password':
-      case 'passphrase':
-        copy[key] = MASK;
-        break;
-      case 'interactiveAuth':
-        if (Array.isArray(configValue)) {
-          copy[key] = configValue.map(phrase => MASK);
-        } else {
-          copy[key] = configValue;
-        }
-        break;
-      default:
-        copy[key] = configValue;
+    const value = config[key];
+    if (SECRET_KEYS.includes(key)) {
+      copy[key] = MASK;
+    } else if (key === 'interactiveAuth' && Array.isArray(value)) {
+      copy[key] = value.map(() => MASK);
+    } else {
+      copy[key] = maskConfig(value);
     }
   });
   return copy;
@@ -91,6 +91,16 @@ export function createFileService(config: any, workspace: string) {
   }
 
   const normalizedBasePath = getBasePath(config.context, workspace);
+  const existing = getAllFileService().find(s => s.baseDir === normalizedBasePath);
+  if (existing) {
+    // Only one service can own a folder; replacing it silently would leak the old one.
+    reportError(
+      new Error(
+        `Two configs use the same context ("${config.context || '.'}") in ${workspace}. Only the last one is used.`
+      )
+    );
+    disposeFileService(existing);
+  }
   const service = new FileService(normalizedBasePath, workspace, config);
 
   logger.info(`config at ${normalizedBasePath}`, maskConfig(config));

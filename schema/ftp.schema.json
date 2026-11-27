@@ -10,7 +10,7 @@
       "$ref": "definitions.json#/host"
     },
     {
-      "$ref": "definitions.json#/sftp"
+      "$ref": "definitions.json#/ftp"
     },
     {
       "type": "object",
@@ -19,7 +19,6 @@
           "enum": ["ftp"],
           "description": "ftp connection protocol."
         },
-
         "profiles": {
           "patternProperties": {
             "^.*$": {
@@ -31,7 +30,7 @@
                   "$ref": "definitions.json#/host"
                 },
                 {
-                  "$ref": "definitions.json#/sftp"
+                  "$ref": "definitions.json#/ftp"
                 }
               ]
             }

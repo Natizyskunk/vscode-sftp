@@ -1,295 +1,87 @@
-const Joi = require('joi');
+// Validates configs with the extension's real schema (src/modules/config.ts).
+const { validateConfig } = require('../src/modules/config');
 
-const nullable = schema => schema.optional().allow(null);
-
-const configScheme = Joi.object({
-  context: Joi.string(),
-  protocol: Joi.any().valid('sftp', 'ftp', 'test'),
-
-  host: Joi.string().required(),
-  port: Joi.number().integer(),
-  username: Joi.string().required(),
-  password: nullable(Joi.string()),
-
-  agent: nullable(Joi.string()),
-  privateKeyPath: nullable(Joi.string()),
-  passphrase: nullable(Joi.string().allow(true)),
-  interactiveAuth: Joi.alternatives()
-    .try(Joi.boolean(), Joi.array().items(Joi.string()))
-    .optional(),
-
-  secure: Joi.any().valid(true, false, 'control', 'implicit').optional(),
-  secureOptions: nullable(Joi.object()),
-  passive: Joi.boolean().optional(),
-
-  remotePath: Joi.string().required(),
-  uploadOnSave: Joi.boolean().optional(),
-  useTempFile: Joi.boolean().optional(),
-  openSsh: Joi.boolean().optional(),
-  syncMode: Joi.any().valid('update', 'full'),
-  ignore: Joi.array()
-    .min(0)
-    .items(Joi.string()),
-  watcher: {
-    files: Joi.string()
-      .allow(false, null)
-      .optional(),
-    autoUpload: Joi.boolean().optional(),
-    autoDelete: Joi.boolean().optional(),
-  },
+const base = () => ({
+  host: 'host',
+  port: 22,
+  username: 'username',
+  protocol: 'sftp',
+  remotePath: '/',
 });
 
-describe("validation config", () => {
-  test("default config", () => {
-    const config = {
-      host: 'host',
-      port: 22,
-      username: 'username',
+const valid = config => expect(validateConfig(config)).toBeUndefined();
+const invalid = config => expect(validateConfig(config)).toBeDefined();
+
+describe('config validation', () => {
+  test('a full config', () => {
+    valid({
+      ...base(),
       password: null,
-      protocol: 'sftp',
       agent: null,
       privateKeyPath: null,
-      passive: false,
       interactiveAuth: false,
-
-      remotePath: '/',
       uploadOnSave: false,
-
       useTempFile: false,
       openSsh: false,
-
-      syncMode: 'update',
-
-      watcher: {
-        files: false,
-        autoUpload: false,
-        autoDelete: false,
-      },
-
-      ignore: [
-        '**/.vscode',
-        '**/.git',
-        '**/.DS_Store',
-      ],
-    };
-
-    const result = configScheme.validate(config, {
-      convert: false,
+      downloadOnOpen: 'confirm',
+      watcher: { files: false, autoUpload: false, autoDelete: false },
+      ignore: ['**/.vscode', '**/.git', '**/.DS_Store'],
+      syncOption: { delete: false, skipCreate: false, ignoreExisting: false, update: true },
+      remoteExplorer: { filesExclude: ['node_modules'], order: 1 },
     });
-    expect(result.error).toBeUndefined();
   });
 
-  test("partial config", () => {
-    const config = {
-      host: 'host',
-      port: 22,
-      username: 'username',
-      protocol: 'sftp',
-
-      remotePath: '/',
-
-      syncMode: 'update',
-
-      watcher: {},
-
-      ignore: [
-        '**/.vscode',
-        '**/.git',
-        '**/.DS_Store',
-      ],
-    };
-
-    let result = configScheme.validate(config, {
-      convert: false,
-    });
-    expect(result.error).toBeUndefined();
-
-    delete config.watcher;
-    result = configScheme.validate(config, {
-      convert: false,
-    });
-    expect(result.error).toBeUndefined();
+  test('host, username and remotePath are required', () => {
+    valid(base());
+    for (const key of ['host', 'username', 'remotePath']) {
+      const config = base();
+      delete config[key];
+      invalid(config);
+    }
   });
 
-  describe("key validaiton", () => {
-    test("protocol must be one of ['sftp', 'ftp']", () => {
-      const config = {
-        host: 'host',
-        port: 22,
-        username: 'username',
-        protocol: 'unknown',
-        passive: false,
-        interactiveAuth: false,
+  test('unknown keys are allowed', () => {
+    valid({ ...base(), somethingNew: 1 });
+  });
 
-        remotePath: '/',
-        uploadOnSave: false,
+  test('protocol must be sftp, ftp or local', () => {
+    valid({ ...base(), protocol: 'ftp' });
+    invalid({ ...base(), protocol: 'unknown' });
+  });
 
-        useTempFile: false,
-        openSsh: false,
+  test('secure is true, false or "implicit"', () => {
+    valid({ ...base(), protocol: 'ftp', secure: true });
+    valid({ ...base(), protocol: 'ftp', secure: 'implicit' });
+    invalid({ ...base(), protocol: 'ftp', secure: 'control' });
+  });
 
-        syncMode: 'update',
+  test('watcher.files is a pattern, false or null', () => {
+    valid({ ...base(), watcher: { files: false } });
+    valid({ ...base(), watcher: { files: '**/*.js' } });
+    valid({ ...base(), watcher: { files: null } });
+    valid({ ...base(), watcher: {} });
+    invalid({ ...base(), watcher: { files: true } });
+  });
 
-        watcher: {
-          files: false,
-          autoUpload: false,
-          autoDelete: false,
-        },
+  test('ignore is an array of strings', () => {
+    valid({ ...base(), ignore: [] });
+    invalid({ ...base(), ignore: ['ok', 1] });
+    invalid({ ...base(), ignore: '.git' });
+  });
 
-        ignore: [
-          '**/.vscode',
-          '**/.git',
-          '**/.DS_Store',
-        ],
-      };
+  test('interactiveAuth is a boolean or a list of answers', () => {
+    valid({ ...base(), interactiveAuth: true });
+    valid({ ...base(), interactiveAuth: ['password', 'otp'] });
+    invalid({ ...base(), interactiveAuth: [1] });
+  });
 
-      const result = configScheme.validate(config, {
-        convert: false,
-      });
-      expect(result.error).toBeDefined();
-    });
-
-    test("watcher files must be false or string", () => {
-      const config = {
-        host: 'host',
-        port: 22,
-        username: 'username',
-        protocol: 'sftp',
-        passive: false,
-        interactiveAuth: false,
-
-        remotePath: '/',
-        uploadOnSave: false,
-
-        useTempFile: false,
-        openSsh: false,
-
-        syncMode: 'update',
-
-        watcher: {
-          files: false,
-          autoUpload: false,
-          autoDelete: false,
-        },
-
-        ignore: [
-          '**/.vscode',
-          '**/.git',
-          '**/.DS_Store',
-        ],
-      };
-
-      let result = configScheme.validate(config, {
-        convert: false,
-      });
-      expect(result.error).toBeUndefined();
-
-      config.watcher.files = '**/*.js';
-      result = configScheme.validate(config, {
-        convert: false,
-      });
-      expect(result.error).toBeUndefined();
-
-      config.watcher.files = null;
-      result = configScheme.validate(config, {
-        convert: false,
-      });
-      expect(result.error).toBeUndefined();
-
-      config.watcher.files = true;
-      result = configScheme.validate(config, {
-        convert: false,
-      });
-      expect(result.error).toBeDefined();
-
-      delete config.watcher;
-      result = configScheme.validate(config, {
-        convert: false,
-      });
-      expect(result.error).toBeUndefined();
-    });
-
-    test("ignore must be an array of string", () => {
-      const config = {
-        host: 'host',
-        port: 22,
-        username: 'username',
-        protocol: 'sftp',
-        passive: false,
-        interactiveAuth: false,
-
-        remotePath: '/',
-        uploadOnSave: false,
-
-        useTempFile: false,
-        openSsh: false,
-
-        syncMode: 'update',
-
-        watcher: {
-          files: false,
-          autoUpload: false,
-          autoDelete: false,
-        },
-
-        ignore: [
-          1,
-          '**/.git',
-          '**/.DS_Store',
-        ],
-      };
-
-      let result = configScheme.validate(config, {
-        convert: false,
-      });
-      expect(result.error).toBeDefined();
-
-      config.ignore = [];
-      result = configScheme.validate(config, {
-        convert: false,
-      });
-      expect(result.error).toBeUndefined();
-    });
-
-    test("pass", () => {
-      const config = {
-        host: 'host',
-        port: 22,
-        username: 'username',
-        protocol: 'sftp',
-        passive: false,
-        interactiveAuth: false,
-        passphrase: 'true',
-
-        remotePath: '/',
-        uploadOnSave: false,
-
-        useTempFile: false,
-        openSsh: false,
-
-        syncMode: 'update',
-
-        watcher: {
-          files: false,
-          autoUpload: false,
-          autoDelete: false,
-        },
-
-        ignore: [
-          '**/.git',
-          '**/.DS_Store',
-        ],
-      };
-
-      let result = configScheme.validate(config, {
-        convert: false,
-      });
-      expect(result.error).toBeUndefined();
-
-      config.passphrase = false;
-      result = configScheme.validate(config, {
-        convert: false,
-      });
-      expect(result.error).toBeDefined();
-    });
+  test('options that used to be unchecked are validated (ISSUES #41)', () => {
+    valid({ ...base(), remote: 'myremote', defaultProfile: 'dev' });
+    valid({ ...base(), filePerm: '644', dirPerm: 755 });
+    valid({ ...base(), limitOpenFilesOnRemote: true });
+    valid({ ...base(), limitOpenFilesOnRemote: 500 });
+    invalid({ ...base(), filePerm: true });
+    invalid({ ...base(), limitOpenFilesOnRemote: 'number' });
+    invalid({ ...base(), remote: 1 });
   });
 });
