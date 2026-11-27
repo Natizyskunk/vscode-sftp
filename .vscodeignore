@@ -1,7 +1,6 @@
 *
 */**
 **/.DS_Store
-!node_modules/**/*
 !dist/extension.js
 !package.json
 !README.md
@@ -9,3 +8,21 @@
 !LICENSE
 !resources/**/*
 !schema/**/*
+
+# webpack bundles everything except `vscode` and `ssh2` (see webpack.config.js),
+# so only ssh2 and its runtime dependencies are shipped.
+#
+# ssh2's optional native addons (lib/protocol/crypto/build, cpu-features) are
+# left out on purpose: they'd be built for the machine that packages the
+# extension, not for VS Code's Electron. ssh2 loads them in try/catch and falls
+# back to JavaScript. vsce lets `!` patterns win over later exclusions, so the
+# needed files are listed explicitly instead.
+!node_modules/ssh2/package.json
+!node_modules/ssh2/LICENSE
+!node_modules/ssh2/lib/*.js
+!node_modules/ssh2/lib/protocol/*.js
+!node_modules/ssh2/lib/protocol/crypto/poly1305.js
+!node_modules/asn1/**
+!node_modules/safer-buffer/**
+!node_modules/bcrypt-pbkdf/**
+!node_modules/tweetnacl/**
