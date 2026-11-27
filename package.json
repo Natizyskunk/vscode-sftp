@@ -713,6 +713,7 @@
     "@types/webpack-env": "^1.13.6",
     "@vscode/vsce": "^4.1.1",
     "eslint": "^10.15.0",
+    "ftp-srv": "^4.6.3",
     "globals": "^17.14.0",
     "jest": "^30.5.2",
     "memfs": "^4.80.1",
@@ -745,7 +746,8 @@
     },
     "testMatch": [
       "<rootDir>/test/**/*.spec.js",
-      "<rootDir>/**/*/__tests__/*.ts"
+      "<rootDir>/**/*/__tests__/*.ts",
+      "<rootDir>/test/**/*.spec.ts"
     ]
   }
 }
