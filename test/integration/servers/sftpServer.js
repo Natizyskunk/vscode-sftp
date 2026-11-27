@@ -15,6 +15,20 @@ function startServer(root) {
     // on localhost, which makes the tests slow.
     client.setNoDelay(true);
     client.on('authentication', ctx => {
+      // "mfa" logs in with keyboard-interactive in two rounds: password, then a code.
+      if (ctx.username === 'mfa') {
+        if (ctx.method !== 'keyboard-interactive') return ctx.reject(['keyboard-interactive']);
+        stats.mfaRounds = 0;
+        ctx.prompt([{ prompt: 'Password: ', echo: false }], ([password]) => {
+          stats.mfaRounds += 1;
+          if (password !== 'pass') return ctx.reject();
+          ctx.prompt([{ prompt: 'Verification code: ', echo: true }], ([code]) => {
+            stats.mfaRounds += 1;
+            return code === '123456' ? ctx.accept() : ctx.reject();
+          });
+        });
+        return;
+      }
       if (ctx.method === 'password' && ctx.username === 'user' && ctx.password === 'pass') return ctx.accept();
       ctx.reject(['password']);
     });

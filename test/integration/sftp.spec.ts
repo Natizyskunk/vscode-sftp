@@ -199,3 +199,31 @@ describe('TCP settings', () => {
     }
   });
 });
+
+describe('keyboard-interactive login in two rounds (ISSUES #31)', () => {
+  const login = (extra: object, askForPasswd = jest.fn(async () => undefined as string | undefined)) => {
+    const option: any = { host: '127.0.0.1', port: server.port, username: 'mfa', connectTimeout: 5000, ...extra };
+    const sftp = new SFTPFileSystem(upath, { clientOption: option });
+    return sftp.connect(option, { askForPasswd }).then(() => sftp);
+  };
+
+  test('predefined answers are used in order across rounds, and survive a reconnect', async () => {
+    const interactiveAuth = ['pass', '123456'];
+    (await login({ interactiveAuth })).end();
+    expect(interactiveAuth).toEqual(['pass', '123456']);
+    (await login({ interactiveAuth })).end();
+  });
+
+  test('answers that are not predefined are asked for, prompt by prompt', async () => {
+    const ask = jest.fn(async (prompt: string) => (/Password/.test(prompt) ? 'pass' : '123456'));
+    (await login({ interactiveAuth: true }, ask)).end();
+    expect(ask.mock.calls.map(([prompt]) => prompt)).toEqual([
+      expect.stringContaining('Password'),
+      expect.stringContaining('Verification code'),
+    ]);
+  });
+
+  test('cancelling a prompt fails the connect instead of hanging', async () => {
+    await expect(login({ interactiveAuth: true }, jest.fn(async () => undefined))).rejects.toThrow('cancelled');
+  });
+});
