@@ -9,8 +9,10 @@
         "sourceMap": true,
         "rootDir": ".",
         "noUnusedLocals": true,
+        "strict": false,
         "strictNullChecks": true,
-        "skipLibCheck": true
+        "skipLibCheck": true,
+        "types": ["node", "jest", "webpack-env"]
     },
     "exclude": [
         "node_modules",

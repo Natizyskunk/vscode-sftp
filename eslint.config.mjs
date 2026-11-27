@@ -42,7 +42,9 @@ export default tseslint.config(
       'no-useless-assignment': 'warn',
       '@typescript-eslint/no-this-alias': 'warn',
       '@typescript-eslint/ban-ts-comment': 'warn',
-      '@typescript-eslint/no-require-imports': 'warn',
+      // `import x = require('x')` is the correct form for CommonJS modules that export a
+      // function (e.g. lodash.debounce, ignore), so only plain require() calls are flagged.
+      '@typescript-eslint/no-require-imports': ['warn', { allowAsImport: true }],
     },
   },
   {
