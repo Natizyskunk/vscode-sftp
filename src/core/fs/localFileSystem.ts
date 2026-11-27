@@ -58,16 +58,13 @@ export default class LocalFileSystem extends FileSystem {
     return fse.futimes(fd, atime, mtime);
   }
 
-  get(path, option?): Promise<fs.ReadStream> {
-    return new Promise((resolve, reject) => {
-      try {
-        const stream = fs.createReadStream(path, option);
-        stream.once('error', reject);
-        resolve(stream);
-      } catch (err) {
-        reject(err);
-      }
-    });
+  async get(path, option?): Promise<fs.ReadStream> {
+    const stream = fs.createReadStream(path, option);
+    // Keep a listener so an early read error can't crash the extension host
+    // before the consumer has attached its own.
+    stream.once('error', () => undefined);
+    // With a given fd the stream is already open and emits no 'open' event.
+    return option && option.fd !== undefined ? stream : FileSystem.waitForOpen(stream);
   }
 
   async chmod(path: string, mode: number): Promise<void> {

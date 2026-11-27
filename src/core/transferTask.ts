@@ -132,42 +132,43 @@ export default class TransferTask implements Task {
     let uploadFd; // Temp file or destination file when no temp file is used
     const uploadTarget = target + (useTempFile ? ".new" : "");
 
-    // Use mode first.
-    // Then check perserveTargetMode and fallback to fallbackMode if fail to get mode of target
-    if (mode === undefined && perserveTargetMode) {
-      if (useTempFile) {
-        [targetFd, uploadFd] = await Promise.all([
-          targetFs.open(target, 'r')  // Get handle for reading the target mode
-            .catch(() => null), // Return null if target file doesn't exist
-          targetFs.open(uploadTarget, 'w')  // Get handle for the file upload
-        ]);
-      } else {
-        targetFd = uploadFd = await targetFs.open(uploadTarget, 'w');
-      }
+    // Open the source first. If it is missing or unreadable we must fail now, before the
+    // target is opened with 'w', which truncates it.
+    this._handle = await srcFs.get(src);
 
-      if (targetFd) {
-        [this._handle, mode] = await Promise.all([
-          srcFs.get(src),
-          targetFs
-            .fstat(targetFd)
-            .then(stat => stat.mode)
-            .catch(() => fallbackMode),
-        ]);
-
+    try {
+      // Use mode first.
+      // Then check perserveTargetMode and fallback to fallbackMode if fail to get mode of target
+      if (mode === undefined && perserveTargetMode) {
         if (useTempFile) {
-          targetFs.close(targetFd);
+          [targetFd, uploadFd] = await Promise.all([
+            targetFs.open(target, 'r')  // Get handle for reading the target mode
+              .catch(() => null), // Return null if target file doesn't exist
+            targetFs.open(uploadTarget, 'w')  // Get handle for the file upload
+          ]);
+        } else {
+          targetFd = uploadFd = await targetFs.open(uploadTarget, 'w');
         }
 
-      } else {
-        this._handle = await srcFs.get(src);
-        mode = fallbackMode;
-      }
+        if (targetFd) {
+          mode = await targetFs
+            .fstat(targetFd)
+            .then(stat => stat.mode)
+            .catch(() => fallbackMode);
 
-    } else {
-      [this._handle, uploadFd] = await Promise.all([
-        srcFs.get(src),
-        targetFs.open(uploadTarget, 'w'),
-      ]);
+          if (useTempFile) {
+            await targetFs.close(targetFd).catch(() => undefined);
+          }
+        } else {
+          mode = fallbackMode;
+        }
+      } else {
+        uploadFd = await targetFs.open(uploadTarget, 'w');
+      }
+    } catch (error) {
+      // Don't leave the source open when the target can't be prepared.
+      this._handle.destroy();
+      throw error;
     }
 
     try {

@@ -87,6 +87,26 @@ export default abstract class FileSystem {
   abstract rename(srcPath: string, destPath: string): Promise<void>;
   abstract renameAtomic(srcPath: string, destPath: string): Promise<void>;
 
+  /**
+   * Resolve once a read stream has actually opened its file, or reject if opening fails
+   * (missing file, no permission). Callers can then rely on the source being readable
+   * before they open (and truncate) the target.
+   */
+  static waitForOpen<T extends Readable>(stream: T): Promise<T> {
+    return new Promise<T>((resolve, reject) => {
+      const onOpen = () => {
+        stream.removeListener('error', onError);
+        resolve(stream);
+      };
+      const onError = (err: Error) => {
+        stream.removeListener('open', onOpen);
+        reject(err);
+      };
+      stream.once('open', onOpen);
+      stream.once('error', onError);
+    });
+  }
+
   static abortReadableStream(stream: Readable) {
     const err = new Error('Transfer Aborted') as FileSystemError;
     err.code = ERROR_MSG_STREAM_INTERRUPT;
