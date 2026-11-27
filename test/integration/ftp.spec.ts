@@ -6,6 +6,7 @@ import upath from '../../src/core/upath';
 import { FTPFileSystem, FileType } from '../../src/core/fs';
 import localFs from '../../src/core/localFs';
 import TransferTask, { TransferDirection } from '../../src/core/transferTask';
+import { createFile } from '../../src/core/fileBaseOperations';
 import { tempDir, readAll, fromString, permissions } from './helpers';
 
 import servers = require('./servers/ftpServer');
@@ -71,6 +72,15 @@ describe('FTPFileSystem', () => {
 
     await ftp.rmdir('/basic', true);
     expect(fs.existsSync(R('basic'))).toBe(false);
+  });
+
+  test('New File does not overwrite an existing dotfile (ISSUES #32)', async () => {
+    fs.writeFileSync(R('.htaccess'), 'rules');
+    await createFile('/.htaccess', ftp, {});
+    expect(fs.readFileSync(R('.htaccess'), 'utf8')).toBe('rules');
+
+    await createFile('/fresh.txt', ftp, {});
+    expect(fs.readFileSync(R('fresh.txt'), 'utf8')).toBe('');
   });
 
   test('servers without MFMT are tolerated', async () => {

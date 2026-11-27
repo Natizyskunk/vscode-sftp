@@ -69,6 +69,16 @@ function toHash<T, R = T>(items: T[], key: string, transform?: (a: T) => R): { [
   }, {});
 }
 
+/** chmod a remote folder to `dirPerm`. A failure (e.g. FTP without SITE CHMOD) is logged, not fatal. */
+async function applyDirPerm(fs: FileSystem, dir: string, dirPerm: number | string) {
+  logger.info('chmod remote directory as configured by dirPerm: ', dirPerm);
+  try {
+    await fs.chmod(dir, parseInt(String(dirPerm), 8));
+  } catch (error) {
+    logger.warn(`Couldn't apply dirPerm ${dirPerm} to ${dir}: ${error.message}`);
+  }
+}
+
 async function transferFolder(
   config: TransferHandleConfig<TransferOption>,
   collect: (t: TransferTask) => void
@@ -83,9 +93,8 @@ async function transferFolder(
   await targetFs.ensureDir(targetFsPath);
 
   // If dirPerm is configured, we chmod the remote directory after creation.
-  if(config.transferOption.dirPerm) {
-    logger.info("chmod remote directory as configured by dirPerm, dirPerm is: ", config.transferOption.dirPerm)
-    targetFs.chmod(targetFsPath, parseInt(String(config.transferOption.dirPerm), 8))
+  if (config.transferOption.dirPerm) {
+    await applyDirPerm(targetFs, targetFsPath, config.transferOption.dirPerm);
   }
 
   const fileEntries = await srcFs.list(srcFsPath);
@@ -157,9 +166,8 @@ async function transferWithType(
         const { targetFs, targetFsPath } = config;
         await targetFs.ensureDir(targetFs.pathResolver.dirname(targetFsPath));
         // If dirPerm is configured, we chmod the remote directory after creation.
-        if(config.transferOption.dirPerm) {
-          logger.info("Running chmod on remote directory with perm: ", config.transferOption.dirPerm)
-          targetFs.chmod(targetFs.pathResolver.dirname(targetFsPath), parseInt(String(config.transferOption.dirPerm), 8));
+        if (config.transferOption.dirPerm) {
+          await applyDirPerm(targetFs, targetFs.pathResolver.dirname(targetFsPath), config.transferOption.dirPerm);
         }
       }
       // <<< save before upload: start
@@ -240,7 +248,7 @@ async function _sync(
     }));
 
     // `reverse` marks entries that go from target to source (only with bothDirections).
-    const file2trans: [string, string, boolean, InternalTransferOption][] = [];
+    const file2trans: [string, string, boolean, InternalTransferOption, FileType][] = [];
     const dir2trans: [string, string, boolean][] = [];
     const dir2sync: [string, string][] = [];
 
@@ -254,7 +262,14 @@ async function _sync(
 
       // files exist on both side
       if (desFile) {
-        if (transferOption.ignoreExisting) {
+        const isDir = (entry: FileEntry) => entry.type === FileType.Directory;
+        if (isDir(srcFile) !== isDir(desFile)) {
+          // A file on one side and a folder on the other: there's no safe way to
+          // replace one with the other automatically.
+          logger.warn(
+            `${srcFile.fspath} is a ${isDir(srcFile) ? 'folder' : 'file'} but ` +
+              `${desFile.fspath} is a ${isDir(desFile) ? 'folder' : 'file'}; skipped.`
+          );
           return;
         }
 
@@ -267,6 +282,11 @@ async function _sync(
             break;
           case FileType.File:
           case FileType.SymbolicLink:
+            // Existing folders are still walked; only existing files are skipped.
+            if (transferOption.ignoreExisting) {
+              return;
+            }
+
             if (transferOption.bothDirections) {
               // from new to old
               if (desFile.mtime > srcFile.mtime) {
@@ -294,6 +314,7 @@ async function _sync(
                   mtime: from.mtime,
                   atime: from.atime,
                 },
+                from.type,
               ]);
             }
             break;
@@ -325,6 +346,7 @@ async function _sync(
               mtime: srcFile.mtime,
               atime: srcFile.atime,
             },
+            srcFile.type,
           ]);
           break;
         default:
@@ -354,6 +376,7 @@ async function _sync(
                   mtime: file.mtime,
                   atime: file.atime,
                 },
+                file.type,
               ]);
               break;
             default:
@@ -387,7 +410,8 @@ async function _sync(
       ...dirMissed.map(file => removeFile(file, targetFs, FileType.Directory, transferOption)),
     ];
 
-    const transFilePromise = file2trans.map(([src, target, reverse, option]) =>
+    // Symlinks keep their type, so they are recreated as links rather than copied.
+    const transFilePromise = file2trans.map(([src, target, reverse, option, fileType]) =>
       transferFile(
         {
           ...configFor(reverse),
@@ -395,7 +419,7 @@ async function _sync(
           srcFsPath: src,
           targetFsPath: target,
         },
-        FileType.File,
+        fileType,
         collect
       )
     );

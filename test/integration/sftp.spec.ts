@@ -101,6 +101,17 @@ describe('SFTPFileSystem', () => {
     await expect(sftp.get('/nope.txt')).rejects.toThrow();
   });
 
+  test('New File does not overwrite an existing file (ISSUES #32)', async () => {
+    fs.writeFileSync(R('.htaccess'), 'rules');
+    await createFile('/.htaccess', sftp, {});
+    expect(fs.readFileSync(R('.htaccess'), 'utf8')).toBe('rules');
+  });
+
+  test('readFile with an encoding returns text (ISSUES #59)', async () => {
+    fs.writeFileSync(R('text.txt'), 'æøå');
+    await expect(sftp.readFile('/text.txt', { encoding: 'utf8' })).resolves.toBe('æøå');
+  });
+
   test('New File creates an empty file and does not hang (ISSUES #68)', async () => {
     await createFile('/new-file.txt', sftp, {});
     expect(fs.statSync(R('new-file.txt')).size).toBe(0);

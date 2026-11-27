@@ -241,12 +241,19 @@ export default class FTPFileSystem extends RemoteFileSystem {
     return fileStat;
   }
 
-  open(path: string, flags: string, mode?: number): Promise<FtpFileHandle> {
-    return Promise.resolve({
-      path,
-      flags,
-      mode,
-    });
+  async open(path: string, flags: string, mode?: number): Promise<FtpFileHandle> {
+    // FTP has no file handles. For exclusive creation ('wx') check that the file
+    // doesn't exist; SIZE also finds files a LIST may hide, like dotfiles.
+    if (flags.includes('x')) {
+      const exists = await this.run(client => client.size(path)).then(
+        () => true,
+        () => false
+      );
+      if (exists) {
+        throw Object.assign(new Error(`${path} already exists`), { code: 'EEXIST' });
+      }
+    }
+    return { path, flags, mode };
   }
 
   close(_fd: FtpFileHandle): Promise<void> {
@@ -341,8 +348,9 @@ export default class FTPFileSystem extends RemoteFileSystem {
     return this.lstat(path).then(stat => stat.target!);
   }
 
-  symlink(_targetPath: string, _path: string): Promise<void> {
-    // TO-DO implement
+  symlink(_targetPath: string, path: string): Promise<void> {
+    // FTP has no portable way to create symlinks.
+    logger.warn(`Symbolic links can't be created over FTP; skipped ${path}`);
     return Promise.resolve();
   }
 

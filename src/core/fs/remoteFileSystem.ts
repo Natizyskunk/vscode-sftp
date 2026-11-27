@@ -84,7 +84,8 @@ export default abstract class RemoteFileSystem extends FileSystem {
       // no longer matches TypeScript's Uint8Array. Buffer.concat accepts Uint8Array[] either way.
       const arr: Uint8Array[] = [];
       stream.on('data', chunk => {
-        arr.push(chunk);
+        // With an encoding the chunks are strings.
+        arr.push(typeof chunk === 'string' ? Buffer.from(chunk, option && (option.encoding as BufferEncoding)) : chunk);
       });
       stream.on('error', reject);
       stream.on('end', () => {
