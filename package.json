@@ -3,7 +3,7 @@
   "displayName": "SFTP",
   "description": "SFTP/FTP sync",
   "version": "1.16.4",
-  "publisher": "Kris Lux",
+  "publisher": "krislux",
   "author": "Kris Lux (https://github.com/krislux)",
   "engines": {
     "vscode": "^1.64.2"

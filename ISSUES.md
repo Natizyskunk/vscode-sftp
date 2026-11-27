@@ -83,6 +83,19 @@ Found in a review of the whole codebase (2026-11-27). Entries marked ✔ were ch
 66. **The `remotefs.remote` setting is not declared in `contributes.configuration`,** so VS Code flags it as unknown. **M** / low impact
 67. **`test/config.spec.js` tests its own outdated copy of the config schema,** not the real one in [config.ts](src/modules/config.ts). The copy still has `control`, `passive`, `syncMode` and protocol `test`, so the test passes regardless of what the real schema does. It should import `validateConfig` instead. **H** (code) / low impact
 
+# Release preparation (reminders)
+
+The fork is to be made ready for publishing under its own name. Natizyskunk references still to handle, to be done when the related improvements are made:
+
+- **package.json:** `bugs.url`, `homepage` and `repository.url` point to `Natizyskunk/vscode-sftp`. The `pub:debug` script force-pushes to `git@github.com:Natizyskunk/vscode-sftp.git`: remove or rewrite it.
+- **src/app.ts:** status bar tooltip `'SFTP@Natizyskunk'`.
+- **README.md:** maintainer text, Marketplace link (`itemName=Natizyskunk.sftp`), VSIX release link, wiki links, the remote-explorer screenshot URL, and the "Buy Me A Coffee" button. The README also points to the upstream **wiki** for docs. Decide whether to host docs in `docs/` instead, since a fork's wiki starts empty.
+- **FAQ.md, docs/commands.md:** wiki links to `Natizyskunk/vscode-sftp`.
+- **.github/:** `FUNDING.yml` (Natizyskunk's GitHub Sponsors and Buy Me A Coffee), `config.yml` (Natizyskunk as maintainer), and `ISSUE_TEMPLATE/bug_report.md` (FAQ link).
+- **LICENSE:** keep `Copyright (c) 2018-present, Natizyskunk`. The MIT license requires the original notice to stay. *Add* your own copyright line instead of replacing it.
+- **Keep as-is:** historical links in CHANGELOG.md and the attribution to liximomo/Natizyskunk as the original authors, e.g. a "Forked from …" line in the README. That's good practice and expected for a fork.
+- Before publishing, also bump the version and add a CHANGELOG entry that summarises the fork's changes.
+
 # Future wishes
 
 ## Automated tests
