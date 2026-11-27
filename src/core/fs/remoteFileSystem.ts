@@ -94,9 +94,8 @@ export default abstract class RemoteFileSystem extends FileSystem {
           return reject(err);
         }
 
-        // TODO: drop the cast when @types/node is upgraded (its Buffer type predates TS 5.7's generic Uint8Array).
-        const buffer = Buffer.concat(arr as any[]);
-        resolve(option && option.encoding ? buffer.toString(option.encoding) : buffer);
+        const buffer = Buffer.concat(arr);
+        resolve(option && option.encoding ? buffer.toString(option.encoding as BufferEncoding) : buffer);
       };
 
       stream.on('data', onData);
