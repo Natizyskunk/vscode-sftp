@@ -24,8 +24,14 @@ async function handleConfigSave(uri: vscode.Uri) {
 
   const workspacePath = workspaceFolder.uri.fsPath;
 
-  // dispose old service
-  findAllFileService(service => service.workspace === workspacePath).forEach(disposeFileService);
+  // dispose old service; one that fails to clean up must not keep the new config from loading
+  findAllFileService(service => service.workspace === workspacePath).forEach(service => {
+    try {
+      disposeFileService(service);
+    } catch (error) {
+      logger.error(error, `disposing ${service.baseDir}`);
+    }
+  });
 
   // create new service
   try {

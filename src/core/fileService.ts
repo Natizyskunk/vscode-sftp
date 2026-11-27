@@ -11,7 +11,7 @@ import upath from './upath';
 import Ignore from './ignore';
 import { FileSystem } from './fs';
 import Scheduler from './scheduler';
-import { createRemoteIfNoneExist, removeRemoteFs } from './remoteFs';
+import { createRemoteIfNoneExist, removeRemoteFs, remoteFsKey } from './remoteFs';
 import TransferTask from './transferTask';
 import localFs from './localFs';
 
@@ -373,6 +373,9 @@ export default class FileService {
   private _profiles: string[];
   private _pendingTransferTasks: Set<TransferTask> = new Set();
   private _transferSchedulers: TransferScheduler[] = [];
+  // Host info of every remote filesystem this service has opened, by connection key,
+  // so dispose() can close them without reading the (possibly invalid) current config.
+  private _remoteHostInfos: Map<string, any> = new Map();
   private _config: FileServiceConfig;
   private _configValidator: ConfigValidator;
   private _watcherService: WatcherService = {
@@ -515,7 +518,9 @@ export default class FileService {
   }
 
   getRemoteFileSystem(config: ServiceConfig): Promise<FileSystem> {
-    return createRemoteIfNoneExist(getHostInfo(config));
+    const hostInfo = getHostInfo(config);
+    this._remoteHostInfos.set(remoteFsKey(hostInfo), hostInfo);
+    return createRemoteIfNoneExist(hostInfo);
   }
 
   getConfig(useProfile = app.state.profile): ServiceConfig {
@@ -626,6 +631,9 @@ export default class FileService {
 
   // fixme: remote all profiles
   private _disposeFileSystem() {
-    return removeRemoteFs(getHostInfo(this.getConfig()));
+    // Close every connection this service opened, also those of profiles that are no
+    // longer active. Don't use getConfig() here: it throws when the config is invalid.
+    this._remoteHostInfos.forEach(hostInfo => removeRemoteFs(hostInfo));
+    this._remoteHostInfos.clear();
   }
 }
