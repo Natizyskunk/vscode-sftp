@@ -7,26 +7,41 @@ import initCommands from './initCommands';
 import { reportError } from './helper';
 import fileActivityMonitor from './modules/fileActivityMonitor';
 import { tryLoadConfigs } from './modules/config';
-import { getAllFileService, createFileService, disposeFileService } from './modules/serviceManager';
+import { getAllFileService, findAllFileService, createFileService, disposeFileService } from './modules/serviceManager';
 import { getWorkspaceFolders, setContextValue } from './host';
 import RemoteExplorer from './modules/remoteExplorer';
 
-async function setupWorkspaceFolder(dir) {
-  const configs = await tryLoadConfigs(dir);
-  configs.forEach(config => {
-    createFileService(config, dir);
-  });
+async function setupWorkspaceFolder(dir: string) {
+  try {
+    const configs = await tryLoadConfigs(dir);
+    configs.forEach(config => {
+      createFileService(config, dir);
+    });
+  } catch (error) {
+    // One folder with a broken config must not keep the others from loading.
+    reportError(error, `loading the config of ${dir}`);
+  }
 }
 
-function setup(workspaceFolders: readonly vscode.WorkspaceFolder[]) {
-  fileActivityMonitor.init();
-  const pendingInits = workspaceFolders.map(folder => setupWorkspaceFolder(folder.uri.fsPath));
+function enable() {
+  setContextValue('enabled', true);
+  app.sftpBarItem.show();
+}
 
-  return Promise.all(pendingInits);
+async function onWorkspaceFoldersChanged(event: vscode.WorkspaceFoldersChangeEvent) {
+  event.removed.forEach(folder => {
+    findAllFileService(service => service.workspace === folder.uri.fsPath).forEach(disposeFileService);
+  });
+  if (event.added.length > 0) {
+    enable();
+    await Promise.all(event.added.map(folder => setupWorkspaceFolder(folder.uri.fsPath)));
+  }
+  if (app.remoteExplorer) {
+    app.remoteExplorer.refresh();
+  }
 }
 
 // this method is called when your extension is activated
-// your extension is activated the very first time the command is executed
 export async function activate(context: vscode.ExtensionContext) {
   try {
     initCommands(context);
@@ -34,13 +49,6 @@ export async function activate(context: vscode.ExtensionContext) {
     reportError(error, 'initCommands');
   }
 
-  const workspaceFolders = getWorkspaceFolders();
-  if (!workspaceFolders) {
-    return;
-  }
-
-  setContextValue('enabled', true);
-  app.sftpBarItem.show();
   const stateSubscription = app.state.subscribe(() => {
     const currentText = app.sftpBarItem.getText();
     // current is showing profile
@@ -52,8 +60,19 @@ export async function activate(context: vscode.ExtensionContext) {
     }
   });
   context.subscriptions.push(stateSubscription);
+
+  // Folders can be added to or removed from the workspace at any time, and a window
+  // can start without any.
+  fileActivityMonitor.init();
+  context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(onWorkspaceFoldersChanged));
+
+  const workspaceFolders = getWorkspaceFolders() || [];
+  if (workspaceFolders.length > 0) {
+    enable();
+  }
+  await Promise.all(workspaceFolders.map(folder => setupWorkspaceFolder(folder.uri.fsPath)));
+
   try {
-    await setup(workspaceFolders);
     app.remoteExplorer = new RemoteExplorer(context);
   } catch (error) {
     reportError(error);

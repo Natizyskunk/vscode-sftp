@@ -7,19 +7,21 @@ import { WatcherService, TransferDirection } from '../core';
 import app from '../app';
 import StatusBarItem from '../ui/statusBarItem';
 import { getRunningTransformTasks } from './serviceManager';
+import { wasHandledRecently } from './recentWrites';
 
 const watchers: {
   [x: string]: vscode.FileSystemWatcher;
 } = {};
 
-const uploadQueue = new Set<vscode.Uri>();
-const deleteQueue = new Set<vscode.Uri>();
+// Keyed by path: every watcher event brings a new Uri object for the same file.
+const uploadQueue = new Map<string, vscode.Uri>();
+const deleteQueue = new Map<string, vscode.Uri>();
 
 // less than 550 will not work
 const ACTION_INTERVAL = 550;
 
 function doUpload() {
-  const files = Array.from(uploadQueue).sort((a, b) => fileDepth(b.fsPath) - fileDepth(a.fsPath));
+  const files = Array.from(uploadQueue.values()).sort((a, b) => fileDepth(b.fsPath) - fileDepth(a.fsPath));
   uploadQueue.clear();
 
   const currentDownloadTasks = getRunningTransformTasks().filter(
@@ -27,8 +29,12 @@ function doUpload() {
   );
 
   files.forEach(async uri => {
-    // current target is still in downloading, so don't upload it.
-    if (currentDownloadTasks.find(task => task.localFsPath === uri.fsPath)) {
+    // Still being downloaded, just downloaded, or just uploaded on save: the change
+    // came from the extension itself.
+    if (
+      currentDownloadTasks.find(task => task.localFsPath === uri.fsPath) ||
+      wasHandledRecently(uri.fsPath)
+    ) {
       return;
     }
 
@@ -44,7 +50,7 @@ function doUpload() {
 }
 
 function doDelete() {
-  const files = Array.from(deleteQueue).sort((a, b) => fileDepth(b.fsPath) - fileDepth(a.fsPath));
+  const files = Array.from(deleteQueue.values()).sort((a, b) => fileDepth(b.fsPath) - fileDepth(a.fsPath));
   deleteQueue.clear();
   files.forEach(async uri => {
     const fspath = uri.fsPath;
@@ -58,15 +64,18 @@ function doDelete() {
   });
 }
 
-const debouncedUpload = debounce(doUpload, ACTION_INTERVAL, { leading: true, trailing: true });
-const debouncedDelete = debounce(doDelete, ACTION_INTERVAL, { leading: true, trailing: true });
+// Act once the events have settled. With a leading call as well, the first event
+// (often mid-write) uploaded the file at once and the following ones uploaded it
+// again, sometimes concurrently with the first.
+const debouncedUpload = debounce(doUpload, ACTION_INTERVAL, { leading: false, trailing: true });
+const debouncedDelete = debounce(doDelete, ACTION_INTERVAL, { leading: false, trailing: true });
 
 function uploadHandler(uri: vscode.Uri) {
   if (!isValidFile(uri)) {
     return;
   }
 
-  uploadQueue.add(uri);
+  uploadQueue.set(uri.fsPath, uri);
   debouncedUpload();
 }
 
@@ -124,7 +133,7 @@ function createWatcher(
         return;
       }
 
-      deleteQueue.add(uri);
+      deleteQueue.set(uri.fsPath, uri);
       debouncedDelete();
     });
   }

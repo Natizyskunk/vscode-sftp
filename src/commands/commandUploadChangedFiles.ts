@@ -27,7 +27,7 @@ function isSourceControlResourceGroup(object: any): object is vscode.SourceContr
 async function handleCommand(hint: any) {
   let repository: Repository | undefined;
   let filterGroupId;
-  const git = getGitService();
+  const git = await getGitService();
 
   if (!hint) {
     repository = await getRepository(git);

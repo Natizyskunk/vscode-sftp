@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import logger from '../logger';
+import { markHandled } from './recentWrites';
 import { realpathSync } from 'fs';
 import app from '../app';
 import StatusBarItem from '../ui/statusBarItem';
@@ -52,17 +53,38 @@ async function handleFileSave(uri: vscode.Uri) {
     return;
   }
 
-  const config = fileService.getConfig();
-  if (config.uploadOnSave) {
-    const fspath = await realpathSync.native(uri.fsPath);
-    uri = vscode.Uri.file(fspath);
-    logger.info(`[file-save] ${fspath}`);
-    try {
-      await uploadFile(uri);
-    } catch (error) {
-      logger.error(error, `download ${fspath}`);
-      app.sftpBarItem.updateStatus(StatusBarItem.Status.error);
+  let config;
+  try {
+    config = fileService.getConfig();
+  } catch (error) {
+    reportError(error);
+    return;
+  }
+  if (!config.uploadOnSave) {
+    return;
+  }
+
+  let fspath = uri.fsPath;
+  try {
+    // Use the path's canonical casing (Windows/macOS), but don't follow symlinks out of
+    // the folder the service was found for.
+    const realpath = realpathSync.native(fspath);
+    if (realpath.toLowerCase() === fspath.toLowerCase()) {
+      fspath = realpath;
     }
+  } catch {
+    // The file is gone again (e.g. an editor's temp file); nothing to upload.
+    return;
+  }
+
+  logger.info(`[file-save] ${fspath}`);
+  // The watcher (watcher.autoUpload) will see the same save; don't upload twice.
+  markHandled(fspath);
+  try {
+    await uploadFile(vscode.Uri.file(fspath));
+  } catch (error) {
+    logger.error(error, `upload ${fspath}`);
+    app.sftpBarItem.updateStatus(StatusBarItem.Status.error);
   }
 }
 
@@ -72,7 +94,13 @@ async function downloadOnOpen(uri: vscode.Uri) {
     return;
   }
 
-  const config = fileService.getConfig();
+  let config;
+  try {
+    config = fileService.getConfig();
+  } catch (error) {
+    reportError(error);
+    return;
+  }
   if (config.downloadOnOpen) {
     if (config.downloadOnOpen === 'confirm') {
       const isConfirm = await showConfirmMessage('Do you want SFTP to download this file?');
@@ -121,8 +149,13 @@ function watchWorkspace({
   });
 }
 
+let openWatcher: vscode.Disposable | undefined;
+
 function init() {
-  onDidOpenTextDocument((doc: vscode.TextDocument) => {
+  if (openWatcher) {
+    openWatcher.dispose();
+  }
+  openWatcher = onDidOpenTextDocument((doc: vscode.TextDocument) => {
     if (!isValidFile(doc.uri) || !isInWorkspace(doc.uri.fsPath)) {
       return;
     }
@@ -139,6 +172,10 @@ function init() {
 function destroy() {
   if (workspaceWatcher) {
     workspaceWatcher.dispose();
+  }
+  if (openWatcher) {
+    openWatcher.dispose();
+    openWatcher = undefined;
   }
 }
 
