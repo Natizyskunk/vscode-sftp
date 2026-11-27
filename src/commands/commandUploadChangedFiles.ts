@@ -32,10 +32,16 @@ async function handleCommand(hint: any) {
   if (!hint) {
     repository = await getRepository(git);
   } else if (isSourceControlResourceGroup(hint)) {
-    repository = git.repositories.find(repo => repo.ui.selected);
+    // The group's files tell which repository it belongs to.
+    const first = hint.resourceStates[0];
+    repository = first
+      ? repositoryOf(git, first.resourceUri)
+      : git.repositories.find(repo => repo.ui.selected);
     filterGroupId = hint.id;
   } else if (isRepository(hint)) {
-    repository = git.repositories.find(repo => repo.ui.selected);
+    repository =
+      git.repositories.find(repo => repo.rootUri.fsPath === hint.rootUri.fsPath) ||
+      git.repositories.find(repo => repo.ui.selected);
   }
 
   if (!repository) {
@@ -109,6 +115,17 @@ async function handleCommand(hint: any) {
     c => `${simplifyPath(c.originalUri.fsPath)} ➞ ${simplifyPath(c.renameUri!.fsPath)}`
   );
   outputGroup('deleted', deletes, c => simplifyPath(c.uri.fsPath));
+}
+
+/** The repository containing `uri`: the one with the longest matching root. */
+export function repositoryOf(git: Pick<GitAPI, 'repositories'>, uri: vscode.Uri): Repository | undefined {
+  const file = uri.fsPath;
+  return git.repositories
+    .filter(repo => {
+      const root = repo.rootUri.fsPath;
+      return file === root || file.startsWith(root.endsWith(path.sep) ? root : root + path.sep);
+    })
+    .sort((a, b) => b.rootUri.fsPath.length - a.rootUri.fsPath.length)[0];
 }
 
 function outputGroup<T>(label: string, items: T[], formatItem: (x: T) => string) {

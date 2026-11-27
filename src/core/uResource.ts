@@ -2,6 +2,7 @@ import * as querystring from 'querystring';
 import { Uri } from 'vscode';
 import { toLocalPath, toRemotePath } from '../helper';
 import { REMOTE_SCHEME } from '../constants';
+import upath from './upath';
 
 function createUriString(authority: string, filepath: string, query: { [x: string]: any }) {
   // remove leading slash
@@ -93,6 +94,16 @@ export default class UResource {
     // uri.fsPath will always be current platform specific.
     // We need to store valid fsPath for remote platform.
     return new _Resource(Uri.parse(createUriString(remote, fsPath, query)));
+  }
+
+  /** The URI of `name` inside the folder `parent`, for local and remote URIs. */
+  static childUri(parent: Uri, name: string): Uri {
+    if (UResource.isRemote(parent)) {
+      // A remote URI keeps its path in the query (fsPath), so join it there.
+      const resource = UResource.makeResource(parent);
+      return UResource.updateResource(resource, { remotePath: upath.join(resource.fsPath, name) }).uri;
+    }
+    return Uri.joinPath(parent, name);
   }
 
   static updateResource(resource: Resource, delta: { remotePath: string }): Resource {
