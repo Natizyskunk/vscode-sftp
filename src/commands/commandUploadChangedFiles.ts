@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import * as path from 'path';
 import { COMMAND_UPLOAD_CHANGEDFILES } from '../constants';
 import { getFileService } from '../modules/serviceManager';
-import { uploadFile, renameRemote, removeRemote } from '../fileHandlers';
+import { uploadFile, removeRemote } from '../fileHandlers';
 import { getGitService, GitAPI, Repository, Status, Change } from '../modules/git';
 import { checkCommand } from './abstract/createCommand';
 import logger from '../logger';
@@ -95,29 +95,23 @@ async function handleCommand(hint: any) {
     }
   }
 
-  await Promise.all(creates.concat(uploads).map(change => {
-    try {
-      uploadFile(change.uri)
-    } catch (e) {
-      logger.error('Upload failed.', e);
-    }
-  }));
-  await Promise.all(
-    renames.map(change => {
-      try {
-        renameRemote(change.originalUri, { originPath: change.renameUri!.fsPath });
-      } catch (e) {
-        logger.error('Rename failed.', e);
-      }
-    })
-  );
-  await Promise.all(deletes.map(change => {
-    try {
-      removeRemote(change.uri)
-    } catch (e) {
-      logger.error('Deletion failed.', e);
-    }
-  }));
+  // Run every operation, log failures individually, and only print the summary
+  // once everything has finished.
+  const run = (label: string, items: Change[], action: (change: Change) => Promise<void>) =>
+    Promise.all(
+      items.map(change =>
+        action(change).catch(error => {
+          logger.error(`${label} failed for ${change.uri.fsPath}.`, error);
+        })
+      )
+    );
+
+  // A rename may also contain edits, so upload the file under its new name and
+  // remove the old path from the remote, instead of renaming it there.
+  await run('Upload', creates.concat(uploads), change => uploadFile(change.uri));
+  await run('Rename', renames, change => uploadFile(change.renameUri!));
+  await run('Deletion', deletes, change => removeRemote(change.uri));
+  await run('Rename (removing old path)', renames, change => removeRemote(change.originalUri));
 
   logger.log('');
   logger.log('------ Upload Changed Files Result ------');
