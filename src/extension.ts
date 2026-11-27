@@ -41,7 +41,7 @@ export async function activate(context: vscode.ExtensionContext) {
 
   setContextValue('enabled', true);
   app.sftpBarItem.show();
-  app.state.subscribe(_ => {
+  const stateSubscription = app.state.subscribe(() => {
     const currentText = app.sftpBarItem.getText();
     // current is showing profile
     if (currentText.startsWith('SFTP')) {
@@ -51,6 +51,7 @@ export async function activate(context: vscode.ExtensionContext) {
       app.remoteExplorer.refresh();
     }
   });
+  context.subscriptions.push(stateSubscription);
   try {
     await setup(workspaceFolders);
     app.remoteExplorer = new RemoteExplorer(context);

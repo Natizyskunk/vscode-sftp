@@ -9,8 +9,10 @@ export async function refreshRemoteExplorer(target: UResource, isDirectory: File
     isDirectory = fileEntry.type === FileType.Directory;
   }
 
-  app.remoteExplorer.refresh({
-    resource: UResource.makeResource(target.remoteUri),
-    isDirectory,
-  });
+  if (app.remoteExplorer) {
+    app.remoteExplorer.refresh({
+      resource: UResource.makeResource(target.remoteUri),
+      isDirectory,
+    });
+  }
 }

@@ -16,11 +16,11 @@ enum Status {
 export default class StatusBarItem {
   static Status = Status;
 
-  private _name: () => string | string;
+  private _name: (() => string) | string;
   private tooltip: string;
   private statusBarItem: vscode.StatusBarItem;
-  private spinnerTimer: any = null;
-  private resetTimer: any = null;
+  private spinnerTimer: ReturnType<typeof setInterval> | null = null;
+  private resetTimer: ReturnType<typeof setTimeout> | null = null;
   private curFrameOfSpinner: number = 0;
   private text: string;
   private status: Status = Status.ok;
@@ -29,7 +29,7 @@ export default class StatusBarItem {
     frames: string[];
   };
 
-  constructor(name, tooltip, command) {
+  constructor(name: (() => string) | string, tooltip: string, command: string) {
     this._name = name;
     this.tooltip = tooltip;
     this.statusBarItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left);
@@ -74,7 +74,9 @@ export default class StatusBarItem {
   }
 
   stopSpinner() {
-    clearInterval(this.spinnerTimer);
+    if (this.spinnerTimer) {
+      clearInterval(this.spinnerTimer);
+    }
     this.spinnerTimer = null;
     this.curFrameOfSpinner = 0;
     this._render();

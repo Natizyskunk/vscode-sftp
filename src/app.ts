@@ -8,7 +8,7 @@ interface App {
   fsCache: LRUCache<string, string>;
   state: AppState;
   sftpBarItem: StatusBarItem;
-  remoteExplorer: RemoteExplorer;
+  remoteExplorer?: RemoteExplorer;
 }
 
 const app: App = Object.create(null);
