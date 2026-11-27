@@ -177,7 +177,7 @@ describe('limitOpenFilesOnRemote (ISSUES #4)', () => {
 
 describe('TCP settings', () => {
   test("the SSH connection turns off Nagle's algorithm", async () => {
-    const { Client } = require('ssh2'); // eslint-disable-line @typescript-eslint/no-require-imports
+    const { Client } = require('ssh2');
     const spy = jest.spyOn(Client.prototype, 'setNoDelay');
     try {
       const sftp = await connect();

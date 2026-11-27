@@ -114,6 +114,11 @@ export function getActiveFolder() {
 
 // selected file or activeTarget or configContext
 export function uriFromExplorerContextOrEditorContext(item, items): undefined | Uri | Uri[] {
+  // from a keybinding or executeCommand() without arguments: use the active editor
+  if (!item) {
+    return getActiveDocumentUri();
+  }
+
   // from explorer or editor context
   if (item instanceof Uri) {
     if (Array.isArray(items) && items[0] instanceof Uri) {

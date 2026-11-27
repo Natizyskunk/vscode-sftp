@@ -1,5 +1,5 @@
 import { window, Uri } from 'vscode';
-import { FileType } from '../../core';
+import { FileType, UResource } from '../../core';
 import { showTextDocument } from '../../host';
 import { downloadFile, downloadFolder, FileHandlerContext } from '../../fileHandlers';
 import { checkFileCommand } from './createCommand';
@@ -35,6 +35,17 @@ export function listCommand(
   });
 }
 
+/** Why `name` can't be used as a new file or folder name, or undefined if it can. */
+export function validateEntryName(name: string): string | undefined {
+  if (!name.trim()) {
+    return 'Please enter a name.';
+  }
+  if (/[\\/]/.test(name)) {
+    return 'The name cannot contain / or \\.';
+  }
+  return undefined;
+}
+
 /** "Create File/Folder" commands: ask for a name and create it inside the selected folder. */
 export function createRemoteEntryCommand(
   id: string,
@@ -48,17 +59,19 @@ export function createRemoteEntryCommand(
       if (!targets) {
         return;
       }
+      // With several folders selected, create it in the first one (like VS Code's own New File).
+      const folder = Array.isArray(targets) ? targets[0] : targets;
 
-      const result = await window.showInputBox({
+      const name = await window.showInputBox({
         value: '',
         prompt: `Please input ${kind} name`,
+        validateInput: validateEntryName,
       });
-
-      if (result !== undefined) {
-        return Uri.parse(targets.toString() + '/' + result);
+      if (name === undefined || validateEntryName(name)) {
+        return;
       }
 
-      return undefined;
+      return UResource.childUri(folder, name.trim());
     },
 
     handleFile,

@@ -61,5 +61,9 @@ export default tseslint.config(
         ...globals.jest,
       },
     },
+    rules: {
+      // jest.mock() factories and the JavaScript test servers are loaded with require().
+      '@typescript-eslint/no-require-imports': 'off',
+    },
   }
 );

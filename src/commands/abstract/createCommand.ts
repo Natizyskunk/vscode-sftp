@@ -3,7 +3,6 @@ import logger from '../../logger';
 import { reportError } from '../../helper';
 import { handleCtxFromUri, allHandleCtxFromUri, FileHandlerContext } from '../../fileHandlers';
 import Command from './command';
-import { COMMAND_UPLOAD_FILE_TO_ALL_PROFILES, COMMAND_UPLOAD_FOLDER_TO_ALL_PROFILES } from '../../constants';
 
 interface BaseCommandOption {
   id: string;
@@ -35,14 +34,16 @@ export function createCommand(commandOption: CommandOption & { name: string }) {
     }
 
     doCommandRun(...args) {
-      commandOption.handleCommand.apply(this, args);
+      // Return the promise so Command.run() waits for it and reports its errors.
+      return commandOption.handleCommand.apply(this, args);
     }
   };
 }
 
 function createFileCommandClass(
   commandOption: FileCommandOption & { name: string },
-  contextsFor: (uri: Uri) => FileHandlerContext[]
+  contextsFor: (uri: Uri) => FileHandlerContext[],
+  confirm?: () => Thenable<boolean>
 ) {
   return class FileCommand extends Command {
     constructor() {
@@ -52,8 +53,7 @@ function createFileCommandClass(
     }
 
     protected async doCommandRun(...args) {
-      if ((this.id === COMMAND_UPLOAD_FILE_TO_ALL_PROFILES || this.id === COMMAND_UPLOAD_FOLDER_TO_ALL_PROFILES)
-        && await window.showInformationMessage('Are you sure you want to upload to all profiles?', 'Yes', 'No').then(answer => answer !== 'Yes')) {
+      if (confirm && !(await confirm())) {
         return;
       }
 
@@ -82,7 +82,14 @@ export function createFileCommand(commandOption: FileCommandOption & { name: str
   return createFileCommandClass(commandOption, uri => [handleCtxFromUri(uri)]);
 }
 
-/** Runs the command once for every profile. */
+/** Ask before running a command against every profile. */
+export function confirmAllProfiles(): Thenable<boolean> {
+  return window
+    .showInformationMessage('Are you sure you want to upload to all profiles?', 'Yes', 'No')
+    .then(answer => answer === 'Yes');
+}
+
+/** Runs the command once for every profile, after asking the user. */
 export function createFileMultiCommand(commandOption: FileCommandOption & { name: string }) {
-  return createFileCommandClass(commandOption, allHandleCtxFromUri);
+  return createFileCommandClass(commandOption, allHandleCtxFromUri, confirmAllProfiles);
 }
