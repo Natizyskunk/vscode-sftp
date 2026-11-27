@@ -35,3 +35,6 @@ bower_components
 .bower-cache
 .bower-registry
 .bower-tmp
+
+### Claude Code ###
+.claude/settings.local.json

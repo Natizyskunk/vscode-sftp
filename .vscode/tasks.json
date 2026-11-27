@@ -1,53 +1,41 @@
-// Available variables which can be used inside of strings.
-// ${workspaceRoot}: the root folder of the team
-// ${file}: the current opened file
-// ${fileBasename}: the current opened file's basename
-// ${fileDirname}: the current opened file's dirname
-// ${fileExtname}: the current opened file's extension
-// ${cwd}: the current working directory of the spawned process
-
-// A task runner that calls a custom npm script that compiles the extension.
+// Compiles the extension with webpack in watch mode.
+// Used as preLaunchTask by .vscode/launch.json.
 {
   "version": "2.0.0",
-
-  // we want to run npm
-  "command": "npm",
-
-  "type": "shell",
-
-  "presentation": {
-    "reveal": "silent"
-  },
-
-  // we run the custom script "dev" as defined in package.json
-  "args": ["run", "dev", "--", "--display", "minimal"],
-
-  // The dev is started in watching mode
-  "isBackground": true,
-
-  // use the standard tsc in watch mode problem matcher to find compile problems in the output.
-  "problemMatcher": {
-    "owner": "webpack",
-    "fileLocation": "relative",
-    "severity": "error",
-    "pattern": [
-      {
-        "regexp": "^(.*)\\s+in\\s+(.*)\\s(\\d+):(\\d+)-(\\d+)$",
-        "severity": 1,
-        "file": 2,
-        "line": 3,
-        "column": 4,
-        "endColumn": 5
-      },
-      {
-        "regexp": "^(?!Hash|Time|Version|Built at).+:\\s+(.*)$",
-        "message": 0
+  "tasks": [
+    {
+      "label": "npm: dev",
+      "type": "npm",
+      "script": "dev",
+      "isBackground": true,
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "silent" },
+      "problemMatcher": {
+        "owner": "webpack",
+        "fileLocation": "absolute",
+        "pattern": [
+          {
+            // [tsl] ERROR in /abs/path/src/foo.ts(12,3)
+            "regexp": "^\\[tsl\\] (ERROR|WARNING) in (.*)\\((\\d+),(\\d+)\\)\\s*$",
+            "severity": 1,
+            "file": 2,
+            "line": 3,
+            "column": 4
+          },
+          {
+            //       TS2304: Cannot find name 'x'.
+            "regexp": "^\\s*(TS\\d+:.*)$",
+            "message": 1
+          }
+        ],
+        "background": {
+          "activeOnStart": true,
+          // webpack 5 prints e.g. "asset extension.js 1.07 MiB ..." first ...
+          "beginsPattern": "^\\s*(asset|assets by)\\s",
+          // ... and finishes with "webpack 5.64.2 compiled successfully in 4576 ms"
+          "endsPattern": "^webpack \\S+ compiled.* in \\d+ ms"
+        }
       }
-    ],
-    "background": {
-      "activeOnStart": true,
-      "beginsPattern": "^$",
-      "endsPattern": "^$"
     }
-  }
+  ]
 }
