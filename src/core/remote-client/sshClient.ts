@@ -162,7 +162,14 @@ export default class SSHClient extends RemoteClient {
       }
 
       client
-        .on('ready', resolve)
+        .on('ready', () => {
+          // ssh2 leaves Nagle's algorithm on, and OpenSSH only turns it off for
+          // interactive sessions, not for SFTP. Together with delayed ACKs that adds
+          // tens of milliseconds to SFTP requests; transfers get several times faster
+          // without it.
+          client.setNoDelay(true);
+          resolve();
+        })
         .on('error', err => {
           reject(new Error(`[${option.host}]: ${err.message}`));
         })

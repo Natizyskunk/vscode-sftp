@@ -174,3 +174,17 @@ describe('limitOpenFilesOnRemote (ISSUES #4)', () => {
     expect(maxOpen).toBeLessThanOrEqual(127);
   });
 });
+
+describe('TCP settings', () => {
+  test("the SSH connection turns off Nagle's algorithm", async () => {
+    const { Client } = require('ssh2'); // eslint-disable-line @typescript-eslint/no-require-imports
+    const spy = jest.spyOn(Client.prototype, 'setNoDelay');
+    try {
+      const sftp = await connect();
+      expect(spy).toHaveBeenCalledWith(true);
+      sftp.end();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});
