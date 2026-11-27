@@ -84,6 +84,15 @@ Found in a review of the whole codebase (2026-11-27). Entries marked ✔ were ch
 67. ~~**`test/config.spec.js` tests its own outdated copy of the config schema,** not the real one in [config.ts](src/modules/config.ts). The copy still has `control`, `passive`, `syncMode` and protocol `test`, so the test passes regardless of what the real schema does. It should import `validateConfig` instead. **H** (code) / low impact~~ **Fixed:** the spec now tests `validateConfig` from `src/modules/config.ts`.
 68. ~~**SFTP: "New File" hangs forever.** `createFile` calls `put()` with an `fd` but without `autoClose: false`. ssh2's `WriteStream._final` then destroys the stream, and current Node versions never emit `'finish'` for a destroyed stream, only `'close'`. `_put` waited for `'finish'`. Regular uploads weren't affected because `TransferTask` passes `autoClose: false`.~~ **Fixed:** `_put` resolves on `'finish'` or `'close'`. Found with an SFTP smoke test against an in-process ssh2 server.
 
+# Features
+
+1. **Pick the profile from the status bar.** Today the status bar item shows the active profile (`SFTP: dev`), but clicking it shows the SFTP output log. The only way to switch profile is the command palette (Ctrl+Shift+P → "SFTP: Set Profile" → pick one). Clicking the status bar item should open the profile list instead (the same quick pick as Set Profile), so switching is one click plus a choice.
+   - Notes for the implementation:
+     - The log still needs a way in. Options: an entry such as "Show log" at the bottom of the profile list, the command palette (an "SFTP: Show Output" command), or a separate small status bar item.
+     - The status bar also shows transfer progress and turns into a warning/error icon after failures; today the click also clears that status. Decide what the click does in that state (e.g. still the profile list, with "Show log" first).
+     - Without profiles configured there is nothing to pick. The click could open the log as today, or the list could say there are no profiles and offer "Show log" / "Open sftp.json".
+     - With several configs (contexts), Set Profile lists the profiles of all of them; keep that behaviour.
+
 # Release preparation (reminders)
 
 The fork is to be made ready for publishing under its own name. Natizyskunk references still to handle, to be done when the related improvements are made:
