@@ -78,7 +78,7 @@ interface SftpOption {
 }
 
 interface FtpOption {
-  secure: boolean | 'control' | 'implicit';
+  secure: boolean | 'implicit';
   secureOptions: any;
 }
 
@@ -115,7 +115,7 @@ interface TransferScheduler {
   stop(): void;
 }
 
-type ConfigValidator = (x: any) => { message: string };
+type ConfigValidator = (x: any) => { message: string } | undefined;
 
 const DEFAULT_SSHCONFIG_FILE = '~/.ssh/config';
 

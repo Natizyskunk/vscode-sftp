@@ -1,5 +1,5 @@
-import * as PQueue from 'p-queue';
-import { Readable } from 'stream';
+import { Readable, Transform } from 'stream';
+import { FileInfo, FileType as FtpFileType, Client } from 'basic-ftp';
 import logger from '../../logger';
 import { FileEntry, FileType, FileStats, FileOption } from './fileSystem';
 import RemoteFileSystem from './remoteFileSystem';
@@ -11,67 +11,138 @@ interface FtpFileHandle {
   mode?: number;
 }
 
-const numMap = {
-  r: 4,
-  w: 2,
-  x: 1,
+const DEFAULT_MODE = 0o666;
+
+const MONTHS = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+  jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
 };
 
-function toNumMode(rightObj) {
-  // some ftp server would reusult rightObj undefined.
-  if (!rightObj) return 0o666;
+const RE_UNIX_DATE_TIME = /^(\w{3})\s+(\d{1,2})\s+(\d{1,2}):(\d{2})$/;
+const RE_UNIX_DATE_YEAR = /^(\w{3})\s+(\d{1,2})\s+(\d{4})$/;
+const RE_DOS_DATE = /^(\d{2})[-/](\d{2})[-/](\d{2,4})\s+(\d{2}):(\d{2})(?:\s?([AaPp])[Mm]?)?$/;
 
-  // tslint:disable-next-line:no-shadowed-variable
-  const modeStr = Object.keys(rightObj).reduce((modeStr, key) => {
-    const rightStr = rightObj[key];
-    let cur = 0;
-    for (const char of rightStr) {
-      cur += numMap[char];
+/**
+ * Parse the modification time of a LIST entry. This mirrors how the previous `ftp`
+ * library interpreted dates, so remote mtimes (and `remoteTimeOffsetInHours`)
+ * keep working as before.
+ */
+export function parseListDate(raw: string): number {
+  let match = RE_UNIX_DATE_TIME.exec(raw);
+  if (match) {
+    const month = MONTHS[match[1].toLowerCase()];
+    if (month !== undefined) {
+      const day = parseInt(match[2], 10);
+      const hour = parseInt(match[3], 10);
+      const minute = parseInt(match[4], 10);
+      const year = new Date().getFullYear();
+      // "MMM dd HH:mm" has no year: it is within the last six months (or slightly in the future).
+      let date = new Date(year, month - 1, day, hour, minute);
+      if (date.getTime() - Date.now() > 100800000) {
+        date = new Date(year - 1, month - 1, day, hour, minute);
+      }
+      if (Date.now() - date.getTime() > 16070400000) {
+        date = new Date(year + 1, month - 1, day, hour, minute);
+      }
+      return date.getTime();
     }
-    return modeStr + cur;
-  }, '');
+  }
 
-  return parseInt(modeStr, 8);
+  match = RE_UNIX_DATE_YEAR.exec(raw);
+  if (match) {
+    const month = MONTHS[match[1].toLowerCase()];
+    if (month !== undefined) {
+      // The previous library parsed "YYYY-MM-DD", which JavaScript treats as UTC midnight.
+      return Date.UTC(parseInt(match[3], 10), month - 1, parseInt(match[2], 10));
+    }
+  }
+
+  match = RE_DOS_DATE.exec(raw);
+  if (match) {
+    const month = parseInt(match[1], 10);
+    const day = parseInt(match[2], 10);
+    let year = parseInt(match[3], 10);
+    let hour = parseInt(match[4], 10);
+    const minute = parseInt(match[5], 10);
+    if (year < 100) {
+      year += year < 70 ? 2000 : 1900;
+    }
+    const meridiem = (match[6] || '').toLowerCase();
+    if (meridiem === 'p' && hour < 12) {
+      hour += 12;
+    } else if (meridiem === 'a' && hour === 12) {
+      hour = 0;
+    }
+    return new Date(year, month - 1, day, hour, minute).getTime();
+  }
+
+  const parsed = Date.parse(raw);
+  return isNaN(parsed) ? 0 : parsed;
+}
+
+function toNumMode(info: FileInfo): number {
+  // Some servers (e.g. Windows) don't report permissions.
+  if (!info.permissions) return DEFAULT_MODE;
+
+  const { user, group, world } = info.permissions;
+  return (user << 6) | (group << 3) | world;
+}
+
+function toFileType(type: FtpFileType): FileType {
+  switch (type) {
+    case FtpFileType.Directory:
+      return FileType.Directory;
+    case FtpFileType.File:
+      return FileType.File;
+    case FtpFileType.SymbolicLink:
+      return FileType.SymbolicLink;
+    default:
+      return FileType.Unknown;
+  }
+}
+
+function formatMFMTDate(date: Date): string {
+  const pad = (n: number) => ('00' + n).slice(-2);
+  return (
+    date.getUTCFullYear() +
+    pad(date.getUTCMonth() + 1) +
+    pad(date.getUTCDate()) +
+    pad(date.getUTCHours()) +
+    pad(date.getUTCMinutes()) +
+    pad(date.getUTCSeconds())
+  );
 }
 
 export default class FTPFileSystem extends RemoteFileSystem {
   private _supportMFMT: boolean = true;
 
-  static getFileType(type) {
-    if (type === 'd') {
-      return FileType.Directory;
-    } else if (type === '-') {
-      return FileType.File;
-    } else if (type === 'l') {
-      return FileType.SymbolicLink;
-    } else {
-      return FileType.Unknown;
-    }
+  private get ftpClient(): FTPClient {
+    return this.getClient() as FTPClient;
   }
 
-  private queue: any = new PQueue({ concurrency: 1 });
-
-  get ftp() {
-    return this.getClient().getFsClient();
+  private run<T>(task: (client: Client) => Promise<T>): Promise<T> {
+    return this.ftpClient.run(task);
   }
 
-  toFileStat(stat): FileStats {
-    const mtime = this.toLocalTime(stat.date.getTime());
+  toFileStat(info: FileInfo): FileStats {
+    const mtime = this.toLocalTime(
+      info.modifiedAt ? info.modifiedAt.getTime() : parseListDate(info.rawModifiedAt)
+    );
     return {
-      type: FTPFileSystem.getFileType(stat.type),
-      mode: toNumMode(stat.rights), // Caution: windows will always get 0o666
-      size: stat.size,
+      type: toFileType(info.type),
+      mode: toNumMode(info), // Caution: windows will always get 0o666
+      size: info.size,
       mtime,
       atime: mtime,
-      target: stat.target,
+      target: info.link,
     };
   }
 
-  toFileEntry(fullPath, stat): FileEntry {
+  toFileEntry(fullPath: string, info: FileInfo): FileEntry {
     return {
       fspath: fullPath,
-      name: stat.name,
-      ...this.toFileStat(stat),
+      name: info.name,
+      ...this.toFileStat(info),
     };
   }
 
@@ -83,7 +154,7 @@ export default class FTPFileSystem extends RemoteFileSystem {
     if (path === '/') {
       return {
         type: FileType.Directory,
-        mode: 0o666,
+        mode: DEFAULT_MODE,
         size: 0,
         mtime: 0,
         atime: 0,
@@ -122,40 +193,78 @@ export default class FTPFileSystem extends RemoteFileSystem {
   futimes(fd: FtpFileHandle, _atime: number, mtime: number): Promise<void> {
     if (!this._supportMFMT) return Promise.resolve();
 
-    return this.atomicSetLastMod(fd.path, new Date(mtime * 1000)).catch(_ => {
-      logger.info('Don\'t Support MFMT');
-      this._supportMFMT = false;
-    });
+    const command = `MFMT ${formatMFMTDate(new Date(mtime * 1000))} ${fd.path}`;
+    return this.run(client => client.send(command)).then(
+      () => undefined,
+      _ => {
+        logger.info('Don\'t Support MFMT');
+        this._supportMFMT = false;
+      }
+    );
   }
 
-  async get(path, _option?: FileOption): Promise<Readable> {
-    const stream = await this.atomicGet(path);
+  /**
+   * Returns a stream with the file content. The promise resolves once the server has
+   * started sending data (or the file turned out to be empty), and rejects if the
+   * download could not be started, e.g. because the file doesn't exist.
+   *
+   * The connection is busy until the stream has been consumed.
+   */
+  get(path: string, _option?: FileOption): Promise<Readable> {
+    return new Promise<Readable>((resolve, reject) => {
+      let started = false;
+      const start = () => {
+        if (!started) {
+          started = true;
+          resolve(output);
+        }
+      };
 
-    if (!stream) {
-      throw new Error('create ReadStream failed');
-    }
+      const output = new Transform({
+        transform(chunk, _encoding, callback) {
+          start();
+          callback(undefined, chunk);
+        },
+      });
+      // Errors are delivered to the consumer's own listeners; this only prevents an
+      // uncaught 'error' event if one arrives before the consumer has attached them.
+      output.on('error', () => undefined);
 
-    return stream;
+      this.run(client => client.downloadTo(output, path)).then(
+        () => start(),
+        err => {
+          if (!started) {
+            output.destroy();
+            reject(err);
+          } else {
+            // Destroying an already destroyed stream is a no-op.
+            output.destroy(err);
+          }
+        }
+      );
+    });
   }
 
   async chmod(path: string, mode: number): Promise<void> {
-    const command = `CHMOD ${mode.toString(8)} ${path}`;
-    return await this.atomicSite(command);
+    const command = `SITE CHMOD ${mode.toString(8)} ${path}`;
+    await this.run(client => client.send(command));
   }
 
   async put(input: Readable, path, _option?: FileOption): Promise<void> {
+    // Remember an input error that happens while the upload waits in the queue.
+    // Once the upload runs, basic-ftp closes the connection on input errors itself.
     let inputError: Error | undefined;
     input.once('error', err => {
       inputError = err;
-      this.ftp.abort(abortErr => {
-        if (abortErr) {
-          logger.error(abortErr, 'fail to abort');
-        }
-      });
     });
 
     try {
-      await this.atomicPut(input, path);
+      await this.run(client => {
+        if (inputError) {
+          return Promise.reject(inputError);
+        }
+        return client.uploadFrom(input, path);
+      });
     } catch (error) {
       throw inputError || error;
     }
@@ -171,7 +280,7 @@ export default class FTPFileSystem extends RemoteFileSystem {
   }
 
   async mkdir(dir: string): Promise<void> {
-    return await this.atomicMakeDir(dir);
+    await this.run(client => client.send(`MKD ${dir}`));
   }
 
   async ensureDir(dir: string): Promise<void> {
@@ -243,30 +352,24 @@ export default class FTPFileSystem extends RemoteFileSystem {
     }
   }
 
-  async list(
-    dir: string,
-    { showHiddenFiles = false } = {}
-  ): Promise<FileEntry[]> {
-    // -al flag only get partially support
-    const stats = await this.atomicList(dir);
+  async list(dir: string): Promise<FileEntry[]> {
+    const infos = await this.run(client => client.list(dir));
 
-    return (
-      stats
-        // item will be a string if ftp fail to parse it (https://github.com/liximomo/vscode-sftp/issues/308)
-        // we simply ignore it by check whether it has a name property
-        .filter(item => item.name && item.name !== '.' && item.name !== '..')
-        .map(item =>
-          this.toFileEntry(this.pathResolver.join(dir, item.name), item)
-        )
-    );
+    return infos
+      .filter(item => item.name && item.name !== '.' && item.name !== '..')
+      .map(item => this.toFileEntry(this.pathResolver.join(dir, item.name), item));
   }
 
   async unlink(path: string): Promise<void> {
-    return await this.atomicDeleteFile(path);
+    await this.run(client => client.remove(path));
   }
 
   async rmdir(path: string, recursive: boolean): Promise<void> {
-    return await this.atomicRemoveDir(path, recursive);
+    if (recursive) {
+      await this.run(client => client.removeDir(path));
+    } else {
+      await this.run(client => client.send(`RMD ${path}`));
+    }
   }
 
   async rename(srcPath: string, destPath: string): Promise<void> {
@@ -274,140 +377,6 @@ export default class FTPFileSystem extends RemoteFileSystem {
   }
 
   async renameAtomic(srcPath: string, destPath: string): Promise<void> {
-    const task = () =>
-      new Promise<void>((resolve, reject) => {
-        this.ftp.rename(srcPath, destPath, err => {
-          if (err) {
-            return reject(err);
-          }
-
-          resolve();
-        });
-      });
-
-    return this.queue.add(task);
-  }
-
-  private async atomicList(path: string): Promise<any[]> {
-    const task = () =>
-      new Promise<any[]>((resolve, reject) => {
-        this.ftp.list(path, (err, stats) => {
-          if (err) {
-            return reject(err);
-          }
-
-          resolve(stats || []);
-        });
-      });
-
-    return this.queue.add(task);
-  }
-
-  private async atomicGet(path: string): Promise<Readable> {
-    const task = () =>
-      new Promise<Readable>((resolve, reject) => {
-        this.ftp.get(path, (err, stream) => {
-          if (err) {
-            return reject(err);
-          }
-
-          resolve(stream);
-        });
-      });
-
-    return this.queue.add(task);
-  }
-
-  private async atomicPut(input: Readable, path: string): Promise<void> {
-    const task = () =>
-      new Promise<void>((resolve, reject) => {
-        this.ftp.put(input, path, err => {
-          if (err) {
-            return reject(err);
-          }
-
-          resolve();
-        });
-      });
-
-    return this.queue.add(task);
-  }
-
-  private async atomicDeleteFile(path: string): Promise<void> {
-    const task = () =>
-      new Promise<void>((resolve, reject) => {
-        this.ftp.delete(path, err => {
-          if (err) {
-            return reject(err);
-          }
-
-          resolve();
-        });
-      });
-
-    return this.queue.add(task);
-  }
-
-  private async atomicMakeDir(path: string): Promise<void> {
-    const task = () =>
-      new Promise<void>((resolve, reject) => {
-        this.ftp.mkdir(path, err => {
-          if (err) {
-            return reject(err);
-          }
-
-          resolve();
-        });
-      });
-
-    return this.queue.add(task);
-  }
-
-  private async atomicRemoveDir(
-    path: string,
-    recursive: boolean
-  ): Promise<void> {
-    const task = () =>
-      new Promise<void>((resolve, reject) => {
-        this.ftp.rmdir(path, recursive, err => {
-          if (err) {
-            return reject(err);
-          }
-
-          resolve();
-        });
-      });
-
-    return this.queue.add(task);
-  }
-
-  private async atomicSite(command: string): Promise<void> {
-    const task = () =>
-      new Promise<void>((resolve, reject) => {
-        this.ftp.site(command, err => {
-          if (err) {
-            return reject(err);
-          }
-
-          resolve();
-        });
-      });
-
-    return this.queue.add(task);
-  }
-
-  private async atomicSetLastMod(path: string, date: Date): Promise<void> {
-    const task = () =>
-      new Promise<void>((resolve, reject) => {
-        this.ftp.setLastMod(path, date, err => {
-          if (err) {
-            return reject(err);
-          }
-
-          resolve();
-        });
-      });
-
-    return this.queue.add(task);
+    await this.run(client => client.rename(srcPath, destPath));
   }
 }
