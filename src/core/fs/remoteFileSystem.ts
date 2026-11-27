@@ -85,7 +85,9 @@ export default abstract class RemoteFileSystem extends FileSystem {
         return reject(error);
       }
 
-      const arr: Buffer[] = [];
+      // Uint8Array[] rather than Buffer[]: with jest's types loaded, @types/node 14's Buffer
+      // no longer matches TypeScript's Uint8Array. Buffer.concat accepts Uint8Array[] either way.
+      const arr: Uint8Array[] = [];
       const onData = chunk => {
         arr.push(chunk);
       };
