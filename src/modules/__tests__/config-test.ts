@@ -79,3 +79,16 @@ describe('two configs with the same context (ISSUES #39)', () => {
     expect(getAllFileService().map(s => s.name)).toEqual(['second']);
   });
 });
+
+describe('status bar menu', () => {
+  afterEach(() => getAllFileService().forEach(disposeFileService));
+
+  test('is rebuilt when a service is created or removed', () => {
+    const app = require('../../app').default;
+    const refresh = jest.spyOn(app.sftpBarItem, 'refreshTooltip');
+    const service = createFileService({ host: 'h', username: 'u', remotePath: '/', profiles: { dev: {} } }, '/menu');
+    expect(refresh).toHaveBeenCalledTimes(1);
+    disposeFileService(service);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+});

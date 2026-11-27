@@ -26,3 +26,22 @@ describe('status bar spinner (ISSUES #42)', () => {
     item.stopSpinner();
   });
 });
+
+describe('tooltip', () => {
+  test('refreshTooltip rebuilds it, e.g. when configs with profiles are loaded after startup', () => {
+    let profiles: string[] = [];
+    const item = new StatusBarItem('SFTP', () => `profiles: ${profiles.join(',')}`, 'command');
+    expect((item as any).statusBarItem.tooltip).toBe('profiles: ');
+
+    profiles = ['dev', 'prod'];
+    item.refreshTooltip();
+    expect((item as any).statusBarItem.tooltip).toBe('profiles: dev,prod');
+  });
+
+  test('refreshTooltip leaves a transfer message alone', () => {
+    const item = new StatusBarItem('SFTP', () => 'menu', 'command');
+    item.showMsg('uploading a.txt', 'a.txt');
+    item.refreshTooltip();
+    expect((item as any).statusBarItem.tooltip).toBe('a.txt');
+  });
+});

@@ -140,7 +140,21 @@ export default class StatusBarItem {
 
   reset() {
     this.text = this.name;
-    this.statusBarItem.tooltip = typeof this.tooltip === 'function' ? this.tooltip() : this.tooltip;
+    this._applyTooltip();
     this._render();
+  }
+
+  /**
+   * Rebuild the tooltip (e.g. the profile list after configs were loaded). Left alone
+   * while a message such as a running transfer is shown; reset() rebuilds it after that.
+   */
+  refreshTooltip() {
+    if (this.text === this.name) {
+      this._applyTooltip();
+    }
+  }
+
+  private _applyTooltip() {
+    this.statusBarItem.tooltip = typeof this.tooltip === 'function' ? this.tooltip() : this.tooltip;
   }
 }
