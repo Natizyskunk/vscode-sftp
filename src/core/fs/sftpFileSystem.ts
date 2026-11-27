@@ -310,7 +310,10 @@ export default class SFTPFileSystem extends RemoteFileSystem {
   ): Promise<void> {
     return new Promise<void>((resolve, reject) => {
       const writer: WriteStream = this.sftp.createWriteStream(path, option);
-      writer.once('error', reject).once('finish', resolve); // transffered
+      // With autoClose (the default) ssh2 destroys the stream in _final, and current
+      // Node versions then never emit 'finish' for it, only 'close'. Without autoClose
+      // it's the other way round. Either one means the data has been written.
+      writer.once('error', reject).once('finish', resolve).once('close', resolve);
 
       input.once('error', err => {
         reject(err);

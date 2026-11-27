@@ -82,6 +82,7 @@ Found in a review of the whole codebase (2026-11-27). Entries marked ✔ were ch
 65. **`getParent(root)` returns the root instead of `undefined`.** [treeDataProvider.ts:188-190](src/modules/remoteExplorer/treeDataProvider.ts#L188-L190). **L**
 66. **The `remotefs.remote` setting is not declared in `contributes.configuration`,** so VS Code flags it as unknown. **M** / low impact
 67. **`test/config.spec.js` tests its own outdated copy of the config schema,** not the real one in [config.ts](src/modules/config.ts). The copy still has `control`, `passive`, `syncMode` and protocol `test`, so the test passes regardless of what the real schema does. It should import `validateConfig` instead. **H** (code) / low impact
+68. ~~**SFTP: "New File" hangs forever.** `createFile` calls `put()` with an `fd` but without `autoClose: false`. ssh2's `WriteStream._final` then destroys the stream, and current Node versions never emit `'finish'` for a destroyed stream, only `'close'`. `_put` waited for `'finish'`. Regular uploads weren't affected because `TransferTask` passes `autoClose: false`.~~ **Fixed:** `_put` resolves on `'finish'` or `'close'`. Found with an SFTP smoke test against an in-process ssh2 server.
 
 # Release preparation (reminders)
 
