@@ -1,0 +1,62 @@
+// ESLint flat config (replaces tslint, which has been deprecated since 2019).
+import js from '@eslint/js';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+
+export default tseslint.config(
+  {
+    ignores: ['dist/**', 'out/**', 'node_modules/**', '_debug/**'],
+  },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+    rules: {
+      // Carried over from tslint.json
+      eqeqeq: ['error', 'always'],
+      curly: ['error', 'multi-line'],
+      'no-bitwise': 'error',
+      'no-unused-expressions': 'off',
+      '@typescript-eslint/no-unused-expressions': 'error',
+
+      // tslint didn't forbid `any` either; tightening types is a separate cleanup.
+      '@typescript-eslint/no-explicit-any': 'off',
+      // Unused locals are already caught by tsc (noUnusedLocals). Unused parameters
+      // and caught errors are common in callbacks and overrides, so don't report them.
+      '@typescript-eslint/no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
+
+      // Rules tslint didn't enforce. They flag existing code, so they are warnings
+      // for now: visible in the editor and in `npm run lint`, but not blocking.
+      'prefer-rest-params': 'warn',
+      'prefer-const': 'warn',
+      'no-var': 'warn',
+      'no-case-declarations': 'warn',
+      'no-prototype-builtins': 'warn',
+      'no-empty': 'warn',
+      'no-useless-escape': 'warn',
+      'no-async-promise-executor': 'warn',
+      'no-useless-assignment': 'warn',
+      '@typescript-eslint/no-this-alias': 'warn',
+      '@typescript-eslint/ban-ts-comment': 'warn',
+      '@typescript-eslint/no-require-imports': 'warn',
+    },
+  },
+  {
+    files: ['**/*.js', '**/*.mjs'],
+    rules: {
+      '@typescript-eslint/no-require-imports': 'off',
+    },
+  },
+  {
+    files: ['test/**', '**/__tests__/**', '__mocks__/**'],
+    languageOptions: {
+      globals: {
+        ...globals.jest,
+      },
+    },
+  }
+);

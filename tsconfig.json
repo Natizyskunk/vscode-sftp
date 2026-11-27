@@ -10,17 +10,7 @@
         "rootDir": ".",
         "noUnusedLocals": true,
         "strictNullChecks": true,
-        "skipLibCheck": true,
-        "plugins": [
-          {
-            "name": "typescript-tslint-plugin",
-            "alwaysShowRuleFailuresAsWarnings": false,
-            "ignoreDefinitionFiles": true,
-            "suppressWhileTypeErrorsPresent": false,
-            "mockTypeScriptVersion": false,
-            "configFile": "./tslint.json"
-          }
-        ]
+        "skipLibCheck": true
     },
     "exclude": [
         "node_modules",
