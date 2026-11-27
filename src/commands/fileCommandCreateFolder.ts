@@ -1,6 +1,5 @@
 import { COMMAND_CREATE_FOLDER } from '../constants';
 import { createRemoteFolder } from '../fileHandlers';
-// import { showConfirmMessage } from '../host';
 import { checkFileCommand } from './abstract/createCommand';
 import { uriFromExplorerContextOrEditorContext } from './shared';
 import { window, Uri } from 'vscode';
@@ -24,7 +23,6 @@ export default checkFileCommand({
 
 
     if (result !== undefined) {
-     //   window.showInformationMessage(targets.toString() + '%252F' + result);
 
         return Uri.parse(targets.toString() + '/' + result);
     }

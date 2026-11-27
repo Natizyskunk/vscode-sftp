@@ -13,13 +13,6 @@ export function executeCommand(command: string, ...rest: any[]): Thenable<any> {
   return vscode.commands.executeCommand(command, ...rest);
 }
 
-export function onWillSaveTextDocument(
-  listener: (e: vscode.TextDocumentWillSaveEvent) => any,
-  thisArgs?: any
-) {
-  return vscode.workspace.onWillSaveTextDocument(listener, thisArgs);
-}
-
 export function onDidSaveTextDocument(listener: (e: vscode.TextDocument) => any, thisArgs?: any) {
   return vscode.workspace.onDidSaveTextDocument(listener, thisArgs);
 }
@@ -38,14 +31,6 @@ export function getActiveTextEditor() {
 
 export function getWorkspaceFolders() {
   return vscode.workspace.workspaceFolders;
-}
-
-export function refreshExplorer() {
-  return executeCommand('workbench.files.action.refreshFilesExplorer');
-}
-
-export function focusOpenEditors() {
-  return executeCommand('workbench.files.action.focusOpenEditorsView');
 }
 
 export function showTextDocument(uri: vscode.Uri, option?: vscode.TextDocumentShowOptions) {
@@ -77,10 +62,6 @@ export function showErrorMessage(message: string, ...items: string[]) {
 
 export function showInformationMessage(message: string, ...items: string[]) {
   return vscode.window.showInformationMessage(message, ...items);
-}
-
-export function showWarningMessage(message: string, ...items: string[]) {
-  return vscode.window.showWarningMessage(message, ...items);
 }
 
 export async function showConfirmMessage(

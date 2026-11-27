@@ -102,10 +102,6 @@ class Scheduler {
     this._isPaused = opts.autoStart === false;
   }
 
-  setConcurrency(concurrency: number) {
-    this._concurrency = concurrency;
-  }
-
   add(task: Task | taskFunc, opt?: { priority: number }) {
     if (typeof task === 'function') {
       task = {
