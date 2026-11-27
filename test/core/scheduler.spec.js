@@ -235,3 +235,20 @@ describe('scheduler', () => {
     expect(queue.pendingCount).toEqual(4);
   });
 });
+
+describe('listeners (ISSUES #61)', () => {
+  test('a listener that throws does not stop the queue', done => {
+    const queue = new Scheduler({ concurrency: 1, autoStart: false });
+    const ran = [];
+    queue.onTaskDone(() => {
+      throw new Error('bad listener');
+    });
+    queue.add({ run: () => Promise.resolve(ran.push(1)) });
+    queue.add({ run: () => Promise.resolve(ran.push(2)) });
+    queue.onceIdle(() => {
+      expect(ran).toEqual([1, 2]);
+      done();
+    });
+    queue.start();
+  });
+});

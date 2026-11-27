@@ -1,7 +1,24 @@
 import { refreshRemoteExplorer } from '../shared';
 import createFileHandler, { FileHandlerContext } from '../createFileHandler';
 import { transfer, sync, TransferOption, SyncOption, TransferDirection } from './transfer';
-import { ServiceConfig } from '../../core';
+import { ServiceConfig, TransferTask } from '../../core';
+
+/**
+ * Collect transfer tasks, then run them. If collecting fails, stop the scheduler so
+ * the service isn't left "transferring" with tasks that never run.
+ */
+async function collectThenRun(
+  scheduler: ReturnType<FileHandlerContext['fileService']['createTransferScheduler']>,
+  collectTasks: (collect: (task: TransferTask) => void) => Promise<unknown>
+) {
+  try {
+    await collectTasks(task => scheduler.add(task));
+  } catch (error) {
+    scheduler.stop();
+    throw error;
+  }
+  await scheduler.run();
+}
 
 function createTransferHandle(direction: TransferDirection) {
   return async function handle(this: FileHandlerContext, option) {
@@ -33,8 +50,7 @@ function createTransferHandle(direction: TransferDirection) {
       };
     }
     // todo: abort at here. we should stop collect task
-    await transfer(transferConfig, t => scheduler.add(t));
-    await scheduler.run();
+    await collectThenRun(scheduler, collect => transfer(transferConfig, collect));
   };
 }
 
@@ -52,18 +68,19 @@ function createSyncHandle(direction: TransferDirection) {
       option.dirPerm = this.config.dirPerm;
     }
 
-    await sync(
-      {
-        srcFsPath: toRemote ? localFsPath : remoteFsPath,
-        srcFs: toRemote ? localFs : remoteFs,
-        targetFsPath: toRemote ? remoteFsPath : localFsPath,
-        targetFs: toRemote ? remoteFs : localFs,
-        transferOption: option,
-        transferDirection: direction,
-      },
-      t => scheduler.add(t)
+    await collectThenRun(scheduler, collect =>
+      sync(
+        {
+          srcFsPath: toRemote ? localFsPath : remoteFsPath,
+          srcFs: toRemote ? localFs : remoteFs,
+          targetFsPath: toRemote ? remoteFsPath : localFsPath,
+          targetFs: toRemote ? remoteFs : localFs,
+          transferOption: option,
+          transferDirection: direction,
+        },
+        collect
+      )
     );
-    await scheduler.run();
   };
 }
 

@@ -62,7 +62,14 @@ export default class LocalFileSystem extends FileSystem {
       }
 
       const writer = fs.createWriteStream(path, option as any);
-      writer.once('error', reject).once('finish', resolve); // transferred
+      writer
+        .once('error', err => {
+          // Stop reading the source; it would stay open otherwise.
+          input.unpipe(writer);
+          input.destroy();
+          reject(err);
+        })
+        .once('finish', resolve);
 
       input.once('error', err => {
         reject(err);

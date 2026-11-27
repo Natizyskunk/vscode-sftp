@@ -79,6 +79,9 @@ export default class TransferTask implements Task {
   }
 
   async run() {
+    if (this._cancelled) {
+      return;
+    }
     const src = this._srcFsPath;
     const target = this._targetFsPath;
     const srcFs = this._srcFs;
@@ -102,8 +105,13 @@ export default class TransferTask implements Task {
   }
 
   cancel() {
-    if (this._handle && !this._cancelled) {
-      this._cancelled = true;
+    if (this._cancelled) {
+      return;
+    }
+    // Also mark tasks that haven't opened their source yet; they stop as soon as
+    // they get to it (see _transferFile).
+    this._cancelled = true;
+    if (this._handle) {
       FileSystem.abortReadableStream(this._handle);
     }
   }
@@ -135,6 +143,11 @@ export default class TransferTask implements Task {
     // Open the source first. If it is missing or unreadable we must fail now, before the
     // target is opened with 'w', which truncates it.
     this._handle = await srcFs.get(src);
+    if (this._cancelled) {
+      // Cancelled while the source was opening: stop before touching the target.
+      this._handle.destroy();
+      return;
+    }
 
     try {
       // Use mode first.
@@ -198,21 +211,84 @@ export default class TransferTask implements Task {
       }
 
       if (useTempFile) {
-        logger.info("moving from: " + target + ".new" + " to: " + target);
-        if(openSsh) {
+        if (mode === undefined) {
+          await copyMode(targetFs, target, uploadTarget);
+        }
+        logger.info("moving from: " + uploadTarget + " to: " + target);
+        if (openSsh) {
           await targetFs.renameAtomic(uploadTarget, target);
         } else {
-          try {
-            await targetFs.unlink(target);
-          } catch(error) {
-            // Just ignore
-          }
-          await targetFs.rename(uploadTarget, target);
+          await replaceFile(targetFs, uploadTarget, target);
         }
       }
-
+    } catch (error) {
+      // The source may not have been read to the end; don't leave it open.
+      if (!this._handle.destroyed) {
+        this._handle.destroy();
+      }
+      if (useTempFile) {
+        // Don't leave a half-written temp file behind.
+        await targetFs.close(uploadFd).catch(() => undefined);
+        uploadFd = undefined;
+        await targetFs.unlink(uploadTarget).catch(() => undefined);
+      }
+      throw error;
     } finally {
-      await targetFs.close(uploadFd);
+      if (uploadFd !== undefined) {
+        await targetFs.close(uploadFd);
+      }
     }
+  }
+}
+
+/**
+ * Give `tempFile` the mode of `target`, so replacing the target with it doesn't
+ * change its permissions (e.g. lose +x). Writing in place keeps the mode too.
+ * 0o666 is what servers that don't report permissions get, so it's not copied.
+ */
+async function copyMode(fs: FileSystem, target: string, tempFile: string) {
+  try {
+    const { mode } = await fs.lstat(target);
+    if (mode !== 0o666) {
+      await fs.chmod(tempFile, mode);
+    }
+  } catch {
+    // no target yet, or chmod isn't supported: keep the default mode
+  }
+}
+
+/**
+ * Replace `target` with `source` without ever losing the original. Try a plain
+ * rename first (it replaces the target on most servers). If the target is in the
+ * way, move it aside, rename, and only then delete the old file. If that fails,
+ * the original is put back.
+ */
+export async function replaceFile(fs: FileSystem, source: string, target: string) {
+  try {
+    await fs.rename(source, target);
+    return;
+  } catch {
+    // the target probably exists and the server doesn't overwrite on rename
+  }
+
+  const backup = `${target}.sftp-backup`;
+  let movedAside = true;
+  try {
+    await fs.rename(target, backup);
+  } catch {
+    movedAside = false;
+  }
+
+  try {
+    await fs.rename(source, target);
+  } catch (error) {
+    if (movedAside) {
+      await fs.rename(backup, target).catch(() => undefined);
+    }
+    throw error;
+  }
+
+  if (movedAside) {
+    await fs.unlink(backup).catch(err => logger.warn(`Couldn't remove ${backup}: ${err.message}`));
   }
 }

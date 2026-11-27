@@ -456,6 +456,7 @@ export default class FileService {
       stop() {
         isStopped = true;
         scheduler.empty();
+        removeSelf();
       },
       add(task: TransferTask) {
         if (isStopped) {
@@ -476,7 +477,7 @@ export default class FileService {
 
         if (!runningPromise) {
           runningPromise = new Promise(resolve => {
-            scheduler.onIdle(() => {
+            scheduler.onceIdle(() => {
               runningPromise = null;
               removeSelf();
               resolve();

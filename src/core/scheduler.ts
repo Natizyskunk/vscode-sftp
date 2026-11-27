@@ -1,6 +1,7 @@
 // modified from https://raw.githubusercontent.com/sindresorhus/p-queue/a202b25d3e2f8d0472f85d501f7f558a7fa89b56/index.js
 
 import { EventEmitter } from 'events';
+import logger from '../logger';
 
 // Port of lower_bound from http://en.cppreference.com/w/cpp/algorithm/lower_bound
 // Used to compute insertion index to keep queue sorted after insertion
@@ -151,6 +152,26 @@ class Scheduler {
     this._eventEmitter.on(EVENT_IDLE, listener);
   }
 
+  /** Call `listener` the next time the queue becomes idle, once. */
+  onceIdle(listener: () => void) {
+    const wrapped = () => {
+      this._eventEmitter.removeListener(EVENT_IDLE, wrapped);
+      listener();
+    };
+    this._eventEmitter.on(EVENT_IDLE, wrapped);
+  }
+
+  /** Call every listener; one that throws must not stop the others or the queue. */
+  private _emit(event: string, ...args: any[]) {
+    for (const listener of this._eventEmitter.listeners(event)) {
+      try {
+        listener(...args);
+      } catch (error) {
+        logger.error(error, `scheduler ${event} listener`);
+      }
+    }
+  }
+
   get isRunning() {
     return !this._isPaused;
   }
@@ -169,13 +190,13 @@ class Scheduler {
         this._runTask(this._queue.dequeue());
       }
     } else if (this._pendingCount <= 0) {
-      this._eventEmitter.emit(EVENT_IDLE);
+      this._emit(EVENT_IDLE);
     }
   }
 
   private async _runTask(task: Task) {
     this._pendingCount += 1;
-    this._eventEmitter.emit(EVENT_TASK_START, task);
+    this._emit(EVENT_TASK_START, task);
 
     let error = null;
     try {
@@ -184,7 +205,7 @@ class Scheduler {
       error = err;
     } finally {
       this._pendingCount -= 1;
-      this._eventEmitter.emit(EVENT_TASK_DONE, error, task);
+      this._emit(EVENT_TASK_DONE, error, task);
       this._next();
     }
   }

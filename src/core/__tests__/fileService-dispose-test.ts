@@ -50,3 +50,13 @@ describe('FileService.dispose (ISSUES #7)', () => {
     expect(hosts).toEqual(['dev.example.com', 'prod.example.com']);
   });
 });
+
+describe('transfer schedulers (ISSUES #36)', () => {
+  test('a stopped scheduler no longer counts as transferring', () => {
+    const service = new FileService('/project', '/project', config);
+    const scheduler = service.createTransferScheduler(1);
+    expect(service.isTransferring()).toBe(true);
+    scheduler.stop();
+    expect(service.isTransferring()).toBe(false);
+  });
+});

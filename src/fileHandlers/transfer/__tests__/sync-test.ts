@@ -179,3 +179,49 @@ describe('sync', () => {
     ).rejects.toThrow('Permission denied');
   });
 });
+
+describe('sync details', () => {
+  afterEach(() => vol.reset());
+  const toRemote = (option: object, srcFs = guardedFs(LOCAL), targetFs = guardedFs(REMOTE)) => {
+    const tasks: TransferTask[] = [];
+    return sync(
+      { srcFsPath: LOCAL, srcFs, targetFsPath: REMOTE, targetFs, transferDirection: TransferDirection.LOCAL_TO_REMOTE, transferOption: { preserveTargetMode: false, ...option } as any },
+      t => tasks.push(t)
+    ).then(() => runAll(tasks)).then(() => tasks);
+  };
+
+  test('ignoreExisting still walks existing folders (ISSUES #13)', async () => {
+    createFiles({
+      [path.join(LOCAL, 'src', 'old.js')]: ['local', 0],
+      [path.join(LOCAL, 'src', 'new.js')]: ['new', 0],
+      [path.join(REMOTE, 'src', 'old.js')]: ['remote', 0],
+    });
+    await toRemote({ ignoreExisting: true });
+    expect(read(path.join(REMOTE, 'src', 'new.js'))).toBe('new');
+    expect(read(path.join(REMOTE, 'src', 'old.js'))).toBe('remote');
+  });
+
+  test('symlinks are recreated as links (ISSUES #34)', async () => {
+    createFiles({ [path.join(LOCAL, 'target.txt')]: ['t', 0] }, [REMOTE]);
+    fs.symlinkSync('target.txt', path.join(LOCAL, 'link'));
+    await toRemote({});
+    expect(fs.lstatSync(path.join(REMOTE, 'link')).isSymbolicLink()).toBe(true);
+    expect(fs.readlinkSync(path.join(REMOTE, 'link'))).toBe('target.txt');
+  });
+
+  test('a file on one side and a folder on the other is skipped, not an error (ISSUES #35)', async () => {
+    createFiles({
+      [path.join(LOCAL, 'thing')]: ['a file', 0],
+      [path.join(REMOTE, 'thing', 'inside.txt')]: ['in a folder', 0],
+    });
+    await expect(toRemote({})).resolves.toBeDefined();
+    expect(fs.statSync(path.join(REMOTE, 'thing')).isDirectory()).toBe(true);
+  });
+
+  test('a failing dirPerm chmod is logged, not fatal (ISSUES #53)', async () => {
+    createFiles({ [path.join(LOCAL, 'dir', 'a.txt')]: ['a', 0] }, [REMOTE]);
+    const noChmod = guardedFs(REMOTE, { chmod: () => Promise.reject(new Error('SITE CHMOD not supported')) });
+    await expect(toRemote({ dirPerm: '755' }, guardedFs(LOCAL), noChmod)).resolves.toBeDefined();
+    expect(read(path.join(REMOTE, 'dir', 'a.txt'))).toBe('a');
+  });
+});
