@@ -25,7 +25,7 @@ interface FileHandlerOption<T> {
   transformOption?: FileHandlerContextMethod<T>;
 }
 
-export function handleCtxFromUri(uri: Uri): FileHandlerContext {
+function fileServiceForUri(uri: Uri): FileService {
   const fileService = getFileService(uri);
   if (!fileService) {
     if (uri.toString(true) === "file:///${command:sftp.sync.remoteToLocal}") {
@@ -34,7 +34,10 @@ export function handleCtxFromUri(uri: Uri): FileHandlerContext {
       throw new Error(`Config Not Found. (${uri.toString(true)})`);
     }
   }
-  const config = fileService.getConfig();
+  return fileService;
+}
+
+function contextFor(fileService: FileService, config: ServiceConfig, uri: Uri): FileHandlerContext {
   const target = UResource.from(uri, {
     localBasePath: fileService.baseDir,
     remoteBasePath: config.remotePath,
@@ -52,35 +55,16 @@ export function handleCtxFromUri(uri: Uri): FileHandlerContext {
   };
 }
 
+/** The handler context for `uri` with the active profile. */
+export function handleCtxFromUri(uri: Uri): FileHandlerContext {
+  const fileService = fileServiceForUri(uri);
+  return contextFor(fileService, fileService.getConfig(), uri);
+}
+
+/** One handler context for `uri` per profile. */
 export function allHandleCtxFromUri(uri: Uri): Array<FileHandlerContext> {
-  const fileService = getFileService(uri);
-  if (!fileService) {
-    if (uri.toString(true) === "file:///${command:sftp.sync.remoteToLocal}") {
-      throw '';
-    } else {
-      throw new Error(`Config Not Found. (${uri.toString(true)})`);
-    }
-  }
-
-  const configArr = fileService.getAllConfig();
-
-  return configArr.map(config => {
-    const target = UResource.from(uri, {
-      localBasePath: fileService.baseDir,
-      remoteBasePath: config.remotePath,
-      remoteId: fileService.id,
-      remote: {
-        host: config.host,
-        port: config.port,
-      },
-    });
-
-    return {
-      fileService,
-      config,
-      target,
-    };
-  })
+  const fileService = fileServiceForUri(uri);
+  return fileService.getAllConfig().map(config => contextFor(fileService, config, uri));
 }
 
 export default function createFileHandler<T>(

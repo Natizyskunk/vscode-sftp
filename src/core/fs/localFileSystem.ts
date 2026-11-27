@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as fse from 'fs-extra';
+import { promisify } from 'util';
 import FileSystem, { FileEntry, FileStats, FileOption } from './fileSystem';
 
 export default class LocalFileSystem extends FileSystem {
@@ -18,28 +19,11 @@ export default class LocalFileSystem extends FileSystem {
   }
 
   lstat(path: string): Promise<FileStats> {
-    return new Promise((resolve, reject) => {
-      fs.lstat(path, (err, stat: fs.Stats) => {
-        if (err) {
-          reject(err);
-          return;
-        }
-
-        resolve(this.toFileStat(stat));
-      });
-    });
+    return promisify(fs.lstat)(path).then(stat => this.toFileStat(stat));
   }
 
   readFile(path, option?): Promise<string | Buffer> {
-    return new Promise((resolve, reject) => {
-      fs.readFile(path, option, (err, data) => {
-        if (err) {
-          return reject(err);
-        }
-
-        resolve(data);
-      });
-    });
+    return promisify(fs.readFile)(path, option);
   }
 
   open(path: string, flags: string, mode?: number): Promise<number> {
@@ -68,15 +52,7 @@ export default class LocalFileSystem extends FileSystem {
   }
 
   async chmod(path: string, mode: number): Promise<void> {
-    return new Promise((resolve, reject) => {
-      fs.chmod(path, mode, (err) => {
-        if (err) {
-          reject(err);
-          return;
-        }
-        resolve();
-      });
-    });
+    return promisify(fs.chmod)(path, mode);
   }
 
   put(input: fs.ReadStream, path, option?: FileOption): Promise<void> {
@@ -97,40 +73,15 @@ export default class LocalFileSystem extends FileSystem {
   }
 
   readlink(path: string): Promise<string> {
-    return new Promise((resolve, reject) => {
-      fs.readlink(path, (err, linkString) => {
-        if (err) {
-          reject(err);
-          return;
-        }
-
-        resolve(linkString);
-      });
-    });
+    return promisify(fs.readlink)(path);
   }
 
   symlink(targetPath: string, path: string): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      fs.symlink(targetPath, path, null, err => {
-        if (err) {
-          reject(err);
-          return;
-        }
-        resolve();
-      });
-    });
+    return promisify(fs.symlink)(targetPath, path);
   }
 
   mkdir(dir: string): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      fs.mkdir(dir, err => {
-        if (err) {
-          reject(err);
-          return;
-        }
-        resolve();
-      });
-    });
+    return promisify(fs.mkdir)(dir);
   }
 
   ensureDir(dir: string): Promise<void> {
@@ -146,36 +97,18 @@ export default class LocalFileSystem extends FileSystem {
   }
 
   list(dir: string): Promise<FileEntry[]> {
-    return new Promise((resolve, reject) => {
-      fs.readdir(dir, (err, files) => {
-        if (err) {
-          reject(err);
-          return;
-        }
-
-        const fileStatus = files.map(file => {
+    return promisify(fs.readdir)(dir).then(files =>
+      Promise.all(
+        files.map(file => {
           const fspath = this.pathResolver.join(dir, file);
-          return this.lstat(fspath).then(stat =>
-            this.toFileEntry(fspath, stat)
-          );
-        });
-
-        resolve(Promise.all(fileStatus));
-      });
-    });
+          return this.lstat(fspath).then(stat => this.toFileEntry(fspath, stat));
+        })
+      )
+    );
   }
 
   unlink(path: string): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      fs.unlink(path, err => {
-        if (err) {
-          reject(err);
-          return;
-        }
-
-        resolve();
-      });
-    });
+    return promisify(fs.unlink)(path);
   }
 
   rmdir(path: string, recursive: boolean): Promise<void> {
@@ -183,16 +116,7 @@ export default class LocalFileSystem extends FileSystem {
       return fse.remove(path);
     }
 
-    return new Promise<void>((resolve, reject) => {
-      fs.rmdir(path, err => {
-        if (err) {
-          reject(err);
-          return;
-        }
-
-        resolve();
-      });
-    });
+    return promisify(fs.rmdir)(path);
   }
 
   rename(srcPath: string, destPath: string): Promise<void> {

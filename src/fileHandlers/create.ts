@@ -1,78 +1,28 @@
 import { refreshRemoteExplorer } from './shared';
-import { fileOperations } from '../core';
+import { fileOperations, FileSystem } from '../core';
 import createFileHandler from './createFileHandler';
 import { FileHandleOption } from './option';
 
-export const createRemoteFile = createFileHandler<FileHandleOption & { skipDir?: boolean }>({
-  name: 'createRemoteFile',
-  async handle(option) {
-    const remoteFs = await this.fileService.getRemoteFileSystem(this.config);
-    const { remoteFsPath } = this.target;
+function createRemoteEntryHandler(
+  name: string,
+  create: (path: string, fs: FileSystem, option: object) => Promise<void>
+) {
+  return createFileHandler<FileHandleOption>({
+    name,
+    async handle() {
+      const remoteFs = await this.fileService.getRemoteFileSystem(this.config);
+      await create(this.target.remoteFsPath, remoteFs, {});
+    },
+    transformOption() {
+      return {
+        ignore: this.config.ignore,
+      };
+    },
+    afterHandle() {
+      refreshRemoteExplorer(this.target, false);
+    },
+  });
+}
 
-    let promise;
-    promise = fileOperations.createFile(remoteFsPath, remoteFs, {});
-
-    /*
-    const stat = await remoteFs.lstat(remoteFsPath);
-    switch (stat.type) {
-      case FileType.Directory:
-        if (option.skipDir) {
-          return;
-        }
-        promise = fileOperations.createDir(remoteFsPath, remoteFs, {});
-        break;
-      case FileType.File:
-      case FileType.SymbolicLink:
-        break;
-      default:
-        throw new Error(`Unsupported file type (type = ${stat.type})`);
-    }*/
-    await promise;
-  },
-  transformOption() {
-    const config = this.config;
-    return {
-      ignore: config.ignore,
-    };
-  },
-  afterHandle() {
-    refreshRemoteExplorer(this.target, false);
-  },
-});
-
-export const createRemoteFolder = createFileHandler<FileHandleOption & { skipDir?: boolean }>({
-  name: 'createRemoteFolder',
-  async handle(option) {
-    const remoteFs = await this.fileService.getRemoteFileSystem(this.config);
-    const { remoteFsPath } = this.target;
-
-    let promise;
-    promise = fileOperations.createDir(remoteFsPath, remoteFs, {});
-
-    /*
-    const stat = await remoteFs.lstat(remoteFsPath);
-    switch (stat.type) {
-      case FileType.Directory:
-        if (option.skipDir) {
-          return;
-        }
-        promise = fileOperations.createDir(remoteFsPath, remoteFs, {});
-        break;
-      case FileType.File:
-      case FileType.SymbolicLink:
-        break;
-      default:
-        throw new Error(`Unsupported file type (type = ${stat.type})`);
-    }*/
-    await promise;
-  },
-  transformOption() {
-    const config = this.config;
-    return {
-      ignore: config.ignore,
-    };
-  },
-  afterHandle() {
-    refreshRemoteExplorer(this.target, false);
-  },
-});
+export const createRemoteFile = createRemoteEntryHandler('createRemoteFile', fileOperations.createFile);
+export const createRemoteFolder = createRemoteEntryHandler('createRemoteFolder', fileOperations.createDir);
