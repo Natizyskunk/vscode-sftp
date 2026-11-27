@@ -55,8 +55,8 @@ export function createDir(path: string, fs: FileSystem, option): Promise<void> {
 export async function createFile(path: string, fs: FileSystem, option): Promise<void> {
   try {
     await fs.lstat(path);
-    logger.warn(`Can't create file becase file already exist`);
-    window.showErrorMessage(`Can't create file becase file already exist`);
+    logger.warn(`Can't create file because it already exists`);
+    window.showErrorMessage(`Can't create file because it already exists`);
     return;
   } catch (error) {
 

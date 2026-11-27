@@ -70,11 +70,11 @@ function createSyncHandle(direction: TransferDirection) {
 const uploadHandle = createTransferHandle(TransferDirection.LOCAL_TO_REMOTE);
 const downloadHandle = createTransferHandle(TransferDirection.REMOTE_TO_LOCAL);
 
-// The three upload commands decide perserveTargetMode slightly differently;
+// The three upload commands decide preserveTargetMode slightly differently;
 // these rules are kept exactly as they were.
-function uploadOption(config: ServiceConfig, perserveTargetMode: boolean) {
+function uploadOption(config: ServiceConfig, preserveTargetMode: boolean) {
   return {
-    perserveTargetMode,
+    preserveTargetMode,
     useTempFile: config.useTempFile,
     openSsh: config.openSsh,
     ignore: config.ignore,
@@ -83,7 +83,7 @@ function uploadOption(config: ServiceConfig, perserveTargetMode: boolean) {
 
 function downloadOption(config: ServiceConfig) {
   return {
-    perserveTargetMode: false,
+    preserveTargetMode: false,
     ignore: config.ignore,
   };
 }

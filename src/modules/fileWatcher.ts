@@ -16,7 +16,7 @@ const uploadQueue = new Set<vscode.Uri>();
 const deleteQueue = new Set<vscode.Uri>();
 
 // less than 550 will not work
-const ACTION_INTEVAL = 550;
+const ACTION_INTERVAL = 550;
 
 function doUpload() {
   const files = Array.from(uploadQueue).sort((a, b) => fileDepth(b.fsPath) - fileDepth(a.fsPath));
@@ -58,8 +58,8 @@ function doDelete() {
   });
 }
 
-const debouncedUpload = debounce(doUpload, ACTION_INTEVAL, { leading: true, trailing: true });
-const debouncedDelete = debounce(doDelete, ACTION_INTEVAL, { leading: true, trailing: true });
+const debouncedUpload = debounce(doUpload, ACTION_INTERVAL, { leading: true, trailing: true });
+const debouncedDelete = debounce(doDelete, ACTION_INTERVAL, { leading: true, trailing: true });
 
 function uploadHandler(uri: vscode.Uri) {
   if (!isValidFile(uri)) {
@@ -92,9 +92,9 @@ function createWatcher(
     return;
   }
 
-  const shouldAddListenser = watcherConfig.autoUpload || watcherConfig.autoDelete;
+  const shouldAddListener = watcherConfig.autoUpload || watcherConfig.autoDelete;
   // eslint-disable-next-line eqeqeq
-  if (watcherConfig.files == false || !shouldAddListenser) {
+  if (watcherConfig.files == false || !shouldAddListener) {
     return;
   }
 

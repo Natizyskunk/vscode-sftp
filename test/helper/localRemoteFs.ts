@@ -12,7 +12,7 @@ export default class LocalRemoteFileSystem extends RemoteFileSystem {
 
   toFileStat(stat: fs.Stats): FileStats {
     return {
-      type: FileSystem.getFileTypecharacter(stat),
+      type: FileSystem.getFileTypeCharacter(stat),
       size: stat.size,
       mode: stat.mode & parseInt('777', 8), // eslint-disable-line no-bitwise
       mtime: this.toLocalTime(stat.mtime.getTime()),
@@ -23,8 +23,8 @@ export default class LocalRemoteFileSystem extends RemoteFileSystem {
   futimes(fd: number, atime: number, mtime: number): Promise<void> {
     return fse.futimes(
       fd,
-      this.toRemoteTimeInSecnonds(atime),
-      this.toRemoteTimeInSecnonds(mtime)
+      this.toRemoteTimeInSeconds(atime),
+      this.toRemoteTimeInSeconds(mtime)
     );
   }
 }

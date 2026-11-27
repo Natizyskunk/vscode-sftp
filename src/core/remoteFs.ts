@@ -11,9 +11,9 @@ import {
 } from './fs';
 import localFs from './localFs';
 
-function hashOption(opiton) {
-  return Object.keys(opiton)
-    .map(key => opiton[key])
+function hashOption(option) {
+  return Object.keys(option)
+    .map(key => option[key])
     .join('');
 }
 

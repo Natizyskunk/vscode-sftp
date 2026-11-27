@@ -47,7 +47,7 @@ export default class SFTPFileSystem extends RemoteFileSystem {
 
   toFileStat(stat): FileStats {
     return {
-      type: FileSystem.getFileTypecharacter(stat),
+      type: FileSystem.getFileTypeCharacter(stat),
       mode: toSimpleFileMode(stat.mode),
       size: stat.size,
       mtime: this.toLocalTime(stat.mtime * 1000),
@@ -110,8 +110,8 @@ export default class SFTPFileSystem extends RemoteFileSystem {
     return this.call(
       'futimes',
       fd.handle,
-      this.toRemoteTimeInSecnonds(atime),
-      this.toRemoteTimeInSecnonds(mtime)
+      this.toRemoteTimeInSeconds(atime),
+      this.toRemoteTimeInSeconds(mtime)
     );
   }
 

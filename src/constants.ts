@@ -7,8 +7,8 @@ export const SETTING_KEY_REMOTE = 'remotefs.remote';
 
 export const REMOTE_SCHEME = 'remote';
 
-export const CONGIF_FILENAME = 'sftp.json';
-export const CONFIG_PATH = path.join(VENDOR_FOLDER, CONGIF_FILENAME);
+export const CONFIG_FILENAME = 'sftp.json';
+export const CONFIG_PATH = path.join(VENDOR_FOLDER, CONFIG_FILENAME);
 
 // command not in package.json
 export const COMMAND_TOGGLE_OUTPUT = 'sftp.toggleOutput';

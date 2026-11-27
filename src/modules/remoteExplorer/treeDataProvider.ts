@@ -29,7 +29,7 @@ const DEFAULT_FILES_EXCLUDE = ['.git', '.svn', '.hg', 'CVS', '.DS_Store'];
  *  So we change url path for custom title.
  *  This is not break anything because we get fspth from uri.query.'
  */
-function makePreivewUrl(uri: vscode.Uri) {
+function makePreviewUrl(uri: vscode.Uri) {
   return uri.with({
     path: previewDocumentPathPrefix + upath.basename(uri.path),
   });
@@ -88,13 +88,13 @@ export default class RemoteTreeData
       const children = await this.getChildren(item);
       children
         .filter(i => !i.isDirectory)
-        .forEach(i => this._onDidChangeFile.fire(makePreivewUrl(i.resource.uri)));
+        .forEach(i => this._onDidChangeFile.fire(makePreviewUrl(i.resource.uri)));
     } else {
       const parent = await this.getParent(item);
       if (parent) {
         this._onDidChangeFolder.fire(parent);
       }
-      this._onDidChangeFile.fire(makePreivewUrl(item.resource.uri));
+      this._onDidChangeFile.fire(makePreviewUrl(item.resource.uri));
     }
   }
 
@@ -230,7 +230,7 @@ export default class RemoteTreeData
       return;
     }
 
-    showTextDocument(makePreivewUrl(item.resource.uri));
+    showTextDocument(makePreviewUrl(item.resource.uri));
   }
 
   private _getRoots(): ExplorerRoot[] {

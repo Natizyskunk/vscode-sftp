@@ -10,7 +10,7 @@ export default class LocalFileSystem extends FileSystem {
 
   toFileStat(stat: fs.Stats): FileStats {
     return {
-      type: FileSystem.getFileTypecharacter(stat),
+      type: FileSystem.getFileTypeCharacter(stat),
       size: stat.size,
       mode: stat.mode & parseInt('777', 8), // eslint-disable-line no-bitwise
       mtime: stat.mtime.getTime(),
@@ -62,7 +62,7 @@ export default class LocalFileSystem extends FileSystem {
       }
 
       const writer = fs.createWriteStream(path, option as any);
-      writer.once('error', reject).once('finish', resolve); // transffered
+      writer.once('error', reject).once('finish', resolve); // transferred
 
       input.once('error', err => {
         reject(err);
