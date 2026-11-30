@@ -85,3 +85,37 @@ describe('config validation', () => {
     invalid({ ...base(), remote: 1 });
   });
 });
+
+describe('validation error messages (the same as joi gave)', () => {
+  const message = config => validateConfig(config).message;
+
+  test.each([
+    [{ host: 'h', username: 'u' }, '"remotePath" is required'],
+    [{ ...base(), host: '' }, '"host" is not allowed to be empty'],
+    [{ ...base(), port: '22' }, '"port" must be a number'],
+    [{ ...base(), port: 22.5 }, '"port" must be an integer'],
+    [{ ...base(), protocol: 'scp' }, '"protocol" must be one of [sftp, ftp, local]'],
+    [{ ...base(), password: 1 }, '"password" must be a string'],
+    [{ ...base(), ignore: ['a', 1] }, '"ignore[1]" must be a string'],
+    [{ ...base(), watcher: { files: true } }, '"watcher.files" must be a string'],
+    [{ ...base(), watcher: [] }, '"watcher" must be of type object'],
+    [{ ...base(), filePerm: true }, '"filePerm" must be one of [string, number]'],
+    [{ ...base(), filePerm: 6.5 }, '"filePerm" must be an integer'],
+    [{ ...base(), interactiveAuth: ['ok', 2] }, '"interactiveAuth[1]" must be a string'],
+    [{ ...base(), remoteExplorer: { order: '1' } }, '"remoteExplorer.order" must be a number'],
+    [{ ...base(), concurrency: 2 ** 60 }, '"concurrency" must be a safe number'],
+    ['sftp', '"value" must be of type object'],
+  ])('%j', (config, expected) => {
+    expect(message(config)).toBe(expected);
+  });
+
+  test('null is only accepted where the schema allows it', () => {
+    valid({ ...base(), password: null, secureOptions: null, watcher: { files: null } });
+    invalid({ ...base(), host: null });
+    invalid({ ...base(), port: null });
+  });
+
+  test('numbers above 2^53 are accepted where joi had .unsafe()', () => {
+    valid({ ...base(), remoteTimeOffsetInHours: 2 ** 60, remoteExplorer: { order: 2 ** 60 } });
+  });
+});

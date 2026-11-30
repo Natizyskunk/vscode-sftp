@@ -710,7 +710,6 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@types/fs-extra": "^11.0.4",
     "@types/jest": "^30.0.0",
     "@types/node": "~14.18.63",
     "@types/ssh2": "^1.15.6",
@@ -731,14 +730,9 @@
   },
   "dependencies": {
     "basic-ftp": "^6.2.6",
-    "fs-extra": "^11.4.1",
     "ignore": "^7.0.17",
-    "joi": "^17.13.9",
-    "lodash.debounce": "^4.0.8",
-    "lru-cache": "^10.4.3",
     "ssh-config": "^5.3.1",
     "ssh2": "^1.17.0",
-    "tmp": "^0.2.1",
     "upath": "^2.0.1"
   },
   "jest": {

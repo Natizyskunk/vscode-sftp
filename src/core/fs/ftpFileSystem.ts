@@ -1,5 +1,5 @@
 import { Readable, Transform } from 'stream';
-import { FileInfo, FileType as FtpFileType, Client } from 'basic-ftp';
+import type { FileInfo, FileType as FtpFileType, Client } from 'basic-ftp';
 import logger from '../../logger';
 import { FileEntry, FileType, FileStats, FileOption } from './fileSystem';
 import RemoteFileSystem from './remoteFileSystem';
@@ -98,12 +98,16 @@ function toNumMode(info: FileInfo): number {
 }
 
 function toFileType(type: FtpFileType): FileType {
+  // Loaded here, not at the top, so basic-ftp isn't loaded at activation. By now a
+  // connection exists, so it is loaded already.
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded lazily
+  const { FileType: Ftp }: typeof import('basic-ftp') = require('basic-ftp');
   switch (type) {
-    case FtpFileType.Directory:
+    case Ftp.Directory:
       return FileType.Directory;
-    case FtpFileType.File:
+    case Ftp.File:
       return FileType.File;
-    case FtpFileType.SymbolicLink:
+    case Ftp.SymbolicLink:
       return FileType.SymbolicLink;
     default:
       return FileType.Unknown;

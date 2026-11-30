@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import * as fse from 'fs-extra';
+import { promisify } from 'util';
 import FileSystem, { FileStats } from '../../src/core/fs/fileSystem';
 import localfs from '../../src/core/localFs';
 import RemoteFileSystem from '../../src/core/fs/remoteFileSystem';
@@ -21,7 +21,7 @@ export default class LocalRemoteFileSystem extends RemoteFileSystem {
   }
 
   futimes(fd: number, atime: number, mtime: number): Promise<void> {
-    return fse.futimes(
+    return promisify(fs.futimes)(
       fd,
       this.toRemoteTimeInSeconds(atime),
       this.toRemoteTimeInSeconds(mtime)

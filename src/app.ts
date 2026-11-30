@@ -1,4 +1,4 @@
-import { LRUCache } from 'lru-cache';
+import LRUCache from './helper/lruCache';
 import StatusBarItem from './ui/statusBarItem';
 import { COMMAND_STATUS_BAR_CLICK } from './constants';
 import AppState from './modules/appState';
