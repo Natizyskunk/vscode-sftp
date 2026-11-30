@@ -13,10 +13,23 @@ import {
   disposeFileService,
 } from './serviceManager';
 import { reportError, isValidFile, isConfigFile, isInWorkspace } from '../helper';
+import { CONFIG_PATH } from '../constants';
 import { downloadFile, uploadFile } from '../fileHandlers';
 
 let workspaceWatcher: vscode.Disposable;
 
+function disposeServicesOf(workspacePath: string) {
+  // One that fails to clean up must not keep a new config from loading.
+  findAllFileService(service => service.workspace === workspacePath).forEach(service => {
+    try {
+      disposeFileService(service);
+    } catch (error) {
+      logger.error(error, `disposing ${service.baseDir}`);
+    }
+  });
+}
+
+/** (Re)load the config of a workspace folder after it was saved or created. */
 async function handleConfigSave(uri: vscode.Uri) {
   const workspaceFolder = vscode.workspace.getWorkspaceFolder(uri);
   if (!workspaceFolder) {
@@ -25,18 +38,21 @@ async function handleConfigSave(uri: vscode.Uri) {
 
   const workspacePath = workspaceFolder.uri.fsPath;
 
-  // dispose old service; one that fails to clean up must not keep the new config from loading
-  findAllFileService(service => service.workspace === workspacePath).forEach(service => {
-    try {
-      disposeFileService(service);
-    } catch (error) {
-      logger.error(error, `disposing ${service.baseDir}`);
-    }
-  });
-
-  // create new service
+  // Read first, then replace the services in one go, so the status bar item isn't hidden
+  // and shown again while the file is read.
+  let configs: any[] = [];
+  let readError;
   try {
-    const configs = await readConfigsFromFile(uri.fsPath);
+    configs = await readConfigsFromFile(uri.fsPath);
+  } catch (error) {
+    readError = error;
+  }
+
+  disposeServicesOf(workspacePath);
+  try {
+    if (readError) {
+      throw readError;
+    }
     configs.forEach(config => createFileService(config, workspacePath));
   } catch (error) {
     reportError(error);
@@ -44,6 +60,18 @@ async function handleConfigSave(uri: vscode.Uri) {
     if (app.remoteExplorer) {
       app.remoteExplorer.refresh();
     }
+  }
+}
+
+/** The config of a workspace folder was deleted: unload it. */
+function handleConfigDelete(uri: vscode.Uri) {
+  const workspaceFolder = vscode.workspace.getWorkspaceFolder(uri);
+  if (!workspaceFolder) {
+    return;
+  }
+  disposeServicesOf(workspaceFolder.uri.fsPath);
+  if (app.remoteExplorer) {
+    app.remoteExplorer.refresh();
   }
 }
 
@@ -150,6 +178,28 @@ function watchWorkspace({
 }
 
 let openWatcher: vscode.Disposable | undefined;
+let configWatcher: vscode.FileSystemWatcher | undefined;
+
+/**
+ * Saves in the editor are handled by watchWorkspace. This catches a config created or
+ * deleted outside the editor, e.g. by `git pull` or in a file manager.
+ */
+function watchConfigFiles() {
+  if (configWatcher) {
+    configWatcher.dispose();
+  }
+  configWatcher = vscode.workspace.createFileSystemWatcher(`**/${CONFIG_PATH.replace(/\\/g, '/')}`, false, true, false);
+  configWatcher.onDidCreate(uri => {
+    if (isConfigFile(uri)) {
+      handleConfigSave(uri);
+    }
+  });
+  configWatcher.onDidDelete(uri => {
+    if (isConfigFile(uri)) {
+      handleConfigDelete(uri);
+    }
+  });
+}
 
 function init() {
   if (openWatcher) {
@@ -167,6 +217,7 @@ function init() {
     onDidSaveFile: handleFileSave,
     onDidSaveSftpConfig: handleConfigSave,
   });
+  watchConfigFiles();
 }
 
 function destroy() {
@@ -176,6 +227,10 @@ function destroy() {
   if (openWatcher) {
     openWatcher.dispose();
     openWatcher = undefined;
+  }
+  if (configWatcher) {
+    configWatcher.dispose();
+    configWatcher = undefined;
   }
 }
 

@@ -57,6 +57,10 @@ export default class StatusBarItem {
     this.statusBarItem.show();
   }
 
+  hide() {
+    this.statusBarItem.hide();
+  }
+
   /** Replace the tooltip: a string, or a function that builds it on every reset. */
   setTooltip(tooltip: string | (() => string | vscode.MarkdownString)) {
     this.tooltip = tooltip;

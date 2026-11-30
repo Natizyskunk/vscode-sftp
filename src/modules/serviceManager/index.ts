@@ -7,6 +7,7 @@ import { simplifyPath, reportError } from '../../helper';
 import { UResource, FileService, TransferTask, TransferDirection } from '../../core';
 import { validateConfig } from '../config';
 import watcherService from '../fileWatcher';
+import { setContextValue } from '../../host';
 import Trie from './trie';
 
 const WIN_DRIVE_REGEX = /^([a-zA-Z]):/;
@@ -111,6 +112,7 @@ export function createFileService(config: any, workspace: string) {
   service.setConfigValidator(validateConfig);
   // The status bar menu lists the profiles of all services.
   app.sftpBarItem.refreshTooltip();
+  updateEnabled();
   service.setWatcherService(watcherService);
   service.beforeTransfer(task => {
     const { localFsPath, transferType } = task;
@@ -162,6 +164,22 @@ export function disposeFileService(fileService: FileService) {
   serviceManager.remove(fileService.baseDir);
   fileService.dispose();
   app.sftpBarItem.refreshTooltip();
+  updateEnabled();
+}
+
+/**
+ * The status bar item, the Remote Explorer and the SFTP menu items (`sftp.enabled`) are
+ * shown only while at least one config is loaded. The extension is active in every
+ * window (onStartupFinished), also in folders that don't use it.
+ */
+function updateEnabled() {
+  const enabled = getAllFileService().length > 0;
+  setContextValue('enabled', enabled);
+  if (enabled) {
+    app.sftpBarItem.show();
+  } else {
+    app.sftpBarItem.hide();
+  }
 }
 
 export function findAllFileService(predictor: (x: FileService) => boolean): FileService[] {
