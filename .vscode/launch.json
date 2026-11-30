@@ -16,6 +16,17 @@
             "preLaunchTask": "npm: dev"
         },
         {
+            // Packages a .vsix (production build), installs it in a throwaway VS Code
+            // instance without your other extensions, and opens the chosen folder there.
+            // Use this to measure startup; "Launch Extension" runs the development build.
+            "name": "Launch packaged VSIX",
+            "type": "node",
+            "request": "launch",
+            "program": "${workspaceFolder}/scripts/run-vsix.mjs",
+            "args": ["${input:vsixTestFolder}"],
+            "console": "integratedTerminal"
+        },
+        {
             "name": "Launch Tests",
             "type": "extensionHost",
             "request": "launch",
@@ -28,6 +39,14 @@
             "sourceMaps": true,
             "outFiles": [ "${workspaceRoot}/out/test/**/*.js" ],
             "preLaunchTask": "npm: dev"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "vsixTestFolder",
+            "type": "promptString",
+            "description": "Folder to open (one with .vscode/sftp.json). Empty: an empty window.",
+            "default": ""
         }
     ]
 }
