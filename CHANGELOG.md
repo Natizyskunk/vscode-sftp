@@ -1,4 +1,4 @@
-## 2.0.0 - unreleased
+## 2.0.0 - 2026-11-30
 First release of **Quick SFTP**, a fork of [Natizyskunk's SFTP extension](https://github.com/Natizyskunk/vscode-sftp) 1.16.4. It is a drop-in replacement: same `sftp.json`, commands and settings. It can't be installed alongside the original, because the commands are the same.
 
 ### Fixes
