@@ -3,9 +3,7 @@
 out
 dist
 test/test.js
-_debug
 TODO.md
-INSTALL_DEBUG.md
 
 ### Extensions ###
 *.vsix

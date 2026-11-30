@@ -1,66 +1,50 @@
-# sftp sync extension for VS Code
+# Quick SFTP
 
-New maintained and updated version by [@Natizyskunk](https://github.com/Natizyskunk/) 😀 <!-- and [@satiromarra](https://github.com/satiromarra) --> <br>
-(Forked from the no longer maintained [liximomo's SFTP plugin](https://github.com/liximomo/vscode-sftp.git))
+SFTP/FTP sync for VS Code: edit files locally and keep them in sync with a remote server over SFTP, FTP or FTPS.
 
-- VS Code marketplace : https://marketplace.visualstudio.com/items?itemName=Natizyskunk.sftp <br>
-- VSIX release : https://github.com/Natizyskunk/vscode-sftp/releases/
+Forked from [Natizyskunk's SFTP extension](https://github.com/Natizyskunk/vscode-sftp), which was itself forked from [liximomo's SFTP extension](https://github.com/liximomo/vscode-sftp).
 
-✳ I would be more than happy to have you participate in one way or another to this project. You can do so by simply following the [templates](https://github.com/Natizyskunk/vscode-sftp/issues/new/choose) when you open a new issue or a new pull request.
+## Why this fork
+Quick SFTP is a **drop-in replacement**: it reads the same `.vscode/sftp.json` and has the same commands and settings, so existing configurations keep working. Compared with the extension it was forked from:
 
-## ℹ INFOS - 2025/03/13
-I've tried to keep this extension up-to-date as much as I can and added a lot of new relevant features. Saddly, for the last year and a half I wasn't really able to work on the project because of personal reasons and I'm really not sure if and when I'll be able to get more time to work on it again. So for now consider the [v1.16.4](https://github.com/Natizyskunk/vscode-sftp/releases/tag/v1.16.4) as the latest official stable release available.
+- **Many bug fixes**, including sync deleting files it shouldn't, operations hanging after a lost connection, and broken uploads of changed files. See the [CHANGELOG](CHANGELOG.md).
+- **Faster startup.** Less code is loaded when VS Code starts, and the SSH and FTP libraries are loaded only when they are needed.
+- **Faster SFTP transfers** of many small files.
+- **A new FTP library** ([basic-ftp](https://github.com/patrickjuchli/basic-ftp)) replacing the unmaintained `ftp` package.
+- **A status bar menu:** hover the SFTP item in the status bar for common actions and to switch profile.
+- Up-to-date dependencies and an automated test suite, including tests against real FTP and SFTP servers.
 
-## ℹ INFOS - 2023/06/23
-This is the main repository for the SFTP extension since [@liximomo](https://github.com/liximomo) has set his own to deprecated in favor of this one in the VSCode marketplace.
-There are also other forks that are available. Feel free to try them.
+_Note：_ because the commands are the same, Quick SFTP can't be installed alongside another SFTP extension (liximomo's or Natizyskunk's). Uninstall or disable the other one first.
 
-A lot of work as been brought to fix bugs, add new features and more than 50 updates have been released with a lot of improvements and stability fixes for almost two years now. 😎
-
-I've been working hard to fix a lot of things and I've updated more than 50 new releases with a lot of improvements and stability fixes and I've brought new features for almost three years now. 
-
----
-
-VSCode-SFTP enables you to add, edit or delete files within a local directory and have it sync to a remote server directory using different transfer protocols like FTP or SSH. The most basic setup requires only a few lines of configuration with a wide array of specific settings also available to meet the needs of any user. Both powerful and fast, it helps developers save time by allowing the use of a familiar editor and environment.
-
-- Features
-  - [Browser remote with Remote Explorer](#remote-explorer)
-  - Diff local and remote
-  - Sync directory
-  - Upload/Download
-  - Upload on save
-  - File Watcher
-  - Multiple configurations
-  - Switchable profiles
-  - Temp File support
-- [Commands](https://github.com/Natizyskunk/vscode-sftp/wiki/Commands)
-- [Debug](#debug)
-- [FAQ](#FAQ)
+## Features
+- [Browse the remote with Remote Explorer](#remote-explorer)
+- Diff local and remote
+- Sync directory
+- Upload/Download
+- Upload on save
+- File Watcher
+- Multiple configurations
+- Switchable profiles
+- Temp File support
+- Connection hopping (SSH)
+- [Status bar menu](#status-bar-menu)
 
 ## Installation
+1. Open Extensions (Ctrl+Shift+X).
+2. Uninstall or disable any other SFTP extension (see the note above).
+3. Search for **Quick SFTP** and install it.
 
-### Method 1 (Recommended : Auto update)
-1. Select Extensions (Ctrl + Shift + X).
-2. Uninstall current sftp extension from @liximomo.
-3. Install new extension directly from VS Code Marketplace : https://marketplace.visualstudio.com/items?itemName=Natizyskunk.sftp.
-4. Voilà!
-
-### Method 2 (Manual update)
-To install just follow these steps from within VSCode:
-1. Select Extensions (Ctrl + Shift + X).
-2. Uninstall current sftp extension from @liximomo.
-3. Open "More Action" menu(ellipsis on the top) and click "Install from VSIX…".
-4. Locate VSIX file and select.
-5. Reload VSCode.
-6. Voilà!
+To install a `.vsix` file instead, open the "..." menu at the top of the Extensions view and choose "Install from VSIX…".
 
 ## Documentation
-- [Home](https://github.com/Natizyskunk/vscode-sftp/wiki)
-- [Settings](https://github.com/Natizyskunk/vscode-sftp/wiki/Setting)
-- [Common configuration](https://github.com/Natizyskunk/vscode-sftp/wiki/Common-Configuration)
-- [SFTP configuration](https://github.com/Natizyskunk/vscode-sftp/wiki/SFTP-only-Configuration)
-- [FTP confriguration](https://github.com/Natizyskunk/vscode-sftp/wiki/FTP(s)-only-Configuration)
-- [Commands](https://github.com/Natizyskunk/vscode-sftp/wiki/Commands)
+- [Home](docs/home.md)
+- [Settings](docs/setting.md)
+- [Configuration](docs/configuration.md)
+  - [Common configuration](docs/common_configuration.md)
+  - [SFTP configuration](docs/sftp_configuration.md)
+  - [FTP(S) configuration](docs/ftp_configuration.md)
+- [Commands](docs/commands.md)
+- [FAQ](FAQ.md)
 
 ## Usage
 If the latest files are already on a remote server, you can start with an empty local folder,
@@ -95,33 +79,10 @@ _Note：_ backslashes and other special characters must be escaped with a backsl
 8. Done - you can now edit locally and after each save it will upload to sync your remote file with the local copy.
 9. Enjoy!
 
-For detailed explanations please go to [wiki](https://github.com/Natizyskunk/vscode-sftp/wiki).
+For detailed explanations, see the [documentation](docs/home.md).
 
 ## Example configurations
-You can see the full list of configuration options [here](https://github.com/Natizyskunk/vscode-sftp/wiki/configuration).
-
-- [sftp sync extension for VS Code](#sftp-sync-extension-for-vs-code)
-  - [Installation](#installation)
-    - [Method 1 (Recommended : Auto update)](#method-1-recommended--auto-update)
-    - [Method 2 (Manual update)](#method-2-manual-update)
-  - [Documentation](#documentation)
-  - [Usage](#usage)
-  - [Example configurations](#example-configurations)
-    - [Simple](#simple)
-    - [Profiles](#profiles)
-    - [Multiple Context](#multiple-context)
-    - [Connection Hopping](#connection-hopping)
-      - [Single Hop](#single-hop)
-      - [Multiple Hop](#multiple-hop)
-    - [Configuration in User Setting](#configuration-in-user-setting)
-  - [Remote Explorer](#remote-explorer)
-    - [Multiple Select](#multiple-select)
-    - [Order](#order)
-  - [Debug](#debug)
-  - [FAQ](#faq)
-  - [Donation](#donation)
-    - [Buy Me a Coffee](#buy-me-a-coffee)
-    - [PayPal](#paypal)
+You can see the full list of configuration options [here](docs/configuration.md).
 
 ### Simple
 ```json
@@ -276,7 +237,7 @@ In sftp.json:
 ```
 
 ## Remote Explorer
-![remote-explorer-preview](https://raw.githubusercontent.com/Natizyskunk/vscode-sftp/master/assets/showcase/remote-explorer.png)
+![remote-explorer-preview](assets/showcase/remote-explorer.png)
 
 Remote Explorer lets you explore files in remote. You can open Remote Explorer by:
 
@@ -308,6 +269,12 @@ In sftp.json:
 }
 ```
 
+## Status bar menu
+While a workspace has an `sftp.json`, the status bar shows the active profile (`SFTP: dev`), or the current transfer.
+
+- **Hover** it for a menu with Config, View log, Upload Changed Files and Cancel All Transfers, and a list of profiles (the active one is checked). Click a profile to switch to it.
+- **Click** it to pick a profile from a list, and to clear a warning or error icon.
+
 ## Debug
 1. Open User Settings.
   - On Windows/Linux - `File > Preferences > Settings`
@@ -318,8 +285,5 @@ In sftp.json:
 ## FAQ
 You can see all the Frequently Asked Questions [here](./FAQ.md).
 
-## Donation
-If this project helped you reduce development time and you wish to contribute financially
-
-### Buy Me a Coffee
-[![Buy Me A Coffee](https://bmc-cdn.nyc3.digitaloceanspaces.com/BMC-button-images/custom_images/orange_img.png)](https://www.buymeacoffee.com/Natizyskunk)
+## License
+MIT. See [LICENSE](LICENSE).
