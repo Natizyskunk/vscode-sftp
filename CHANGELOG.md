@@ -1,3 +1,38 @@
+## 2.0.0 - unreleased
+First release of **Quick SFTP**, a fork of [Natizyskunk's SFTP extension](https://github.com/Natizyskunk/vscode-sftp) 1.16.4. It is a drop-in replacement: same `sftp.json`, commands and settings. It can't be installed alongside the original, because the commands are the same.
+
+### Fixes
+* Sync with `syncOption.delete` no longer wipes the target when the source can't be listed.
+* Sync Both Directions uses the right filesystem in each direction.
+* Upload Changed Files: renames go the right way, remote paths are correct, it waits for its uploads, and it uses the repository it was invoked on.
+* `limitOpenFilesOnRemote` no longer breaks SFTP connections.
+* A lost FTP connection no longer leaves operations hanging; a hung connection is closed.
+* Uploading an unreadable or vanished file no longer truncates the remote file.
+* Saving a fixed `sftp.json` after an invalid one loads it again, and one invalid config no longer breaks the others or the Remote Explorer.
+* Failed listings, transfers and deletes during sync are reported instead of being ignored.
+* The `remotefs.remote` user setting and `~/.ssh/config` values are applied again.
+* `syncOption.ignoreExisting` no longer skips new files inside existing directories.
+* Passwords in `profiles` and `hop` are masked in the log.
+* Only `<workspace>/.vscode/sftp.json` counts as the config, not every file named `sftp.json`.
+* Cancel works for transfers that are still starting; transfer handles no longer leak on errors.
+* The Remote Explorer refreshes after uploads and syncs, also with a trailing slash in `remotePath`.
+* Workspace folders added or removed while VS Code runs are picked up.
+* Files downloaded by the extension are no longer uploaded right back by the watcher, and watcher events are batched.
+* `useTempFile` keeps file permissions and replaces the file atomically.
+* Multi-round keyboard-interactive (2FA) authentication works.
+* "New File" no longer overwrites an existing remote file, and no longer hangs over SFTP.
+* Symlinks and file/directory name clashes are handled during sync.
+* Many smaller fixes; 67 issues in total.
+
+### Changes
+* The extension also activates when VS Code has started, so an `sftp.json` created later (by hand or by `git pull`) is picked up without a reload.
+* A menu on the status bar item: hover for Config, View log, Upload Changed Files, Cancel All Transfers and the profiles; click to pick a profile.
+* Faster startup: less code is loaded, and the SSH and FTP libraries are loaded only when needed.
+* Faster SFTP transfers of many small files (Nagle's algorithm is disabled on the connection).
+* FTP uses [basic-ftp](https://github.com/patrickjuchli/basic-ftp) instead of the unmaintained `ftp` package.
+* Updated dependencies (TypeScript 6, ESLint instead of TSLint); several small dependencies replaced by a few lines of code.
+* An automated test suite, including tests against real FTP and SFTP servers.
+
 ## 1.16.4 - 2026-10-27
 * Add download icons (file & folder) inline in the remote explorer treeview (Pull request [#381](https://github.com/Natizyskunk/vscode-sftp/pull/381) from @satiromarra vscode-sftp:dev-download-icons).
 * Add `Refresh Active Remote File` command and editor title button to refresh the currently focused remote file (Pull request [#408](https://github.com/Natizyskunk/vscode-sftp/pull/408) from @atariq11700 vscode-sftp:develop).

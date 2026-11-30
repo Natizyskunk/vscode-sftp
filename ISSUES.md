@@ -120,18 +120,25 @@ Found in a review of the whole codebase (2026-11-27). Entries marked ✔ were ch
    - Behaviour changes: none intended. Small differences: local file operations no longer go through graceful-fs (which retried on EMFILE, too many open files); temp files for Diff are named `sftp-<pid>-<random>.<ext>` and are still created exclusively with mode 0600.
    - Note: measure startup with an installed .vsix, not with F5. F5 runs the unminified development build with a debugger attached.
 
-# Release preparation (reminders)
+# Release preparation
 
-The fork is to be made ready for publishing under its own name. Natizyskunk references still to handle, to be done when the related improvements are made:
+Publishing as **Quick SFTP**, extension ID `krislux.quick-sftp` (decided 2026-11-30; the ID can never change after the first publish).
 
-- **package.json:** `bugs.url`, `homepage` and `repository.url` point to `Natizyskunk/vscode-sftp`. The `pub:debug` script force-pushes to `git@github.com:Natizyskunk/vscode-sftp.git`: remove or rewrite it.
-- **src/app.ts:** status bar tooltip `'SFTP@Natizyskunk'`.
-- **README.md:** maintainer text, Marketplace link (`itemName=Natizyskunk.sftp`), VSIX release link, wiki links, the remote-explorer screenshot URL, and the "Buy Me A Coffee" button. The README also points to the upstream **wiki** for docs. Decide whether to host docs in `docs/` instead, since a fork's wiki starts empty.
-- **FAQ.md, docs/commands.md:** wiki links to `Natizyskunk/vscode-sftp`.
-- **.github/:** `FUNDING.yml` (Natizyskunk's GitHub Sponsors and Buy Me A Coffee), `config.yml` (Natizyskunk as maintainer), and `ISSUE_TEMPLATE/bug_report.md` (FAQ link).
-- **LICENSE:** keep `Copyright (c) 2018-present, Natizyskunk`. The MIT license requires the original notice to stay. *Add* your own copyright line instead of replacing it.
-- **Keep as-is:** historical links in CHANGELOG.md and the attribution to liximomo/Natizyskunk as the original authors, e.g. a "Forked from …" line in the README. That's good practice and expected for a fork.
-- Before publishing, also bump the version and add a CHANGELOG entry that summarises the fork's changes.
+Done:
+- ~~package.json: name `quick-sftp`, displayName "Quick SFTP", version 2.0.0, `bugs`/`homepage`/`repository` point to `krislux/vscode-sftp`; the `pub:debug` script (force-pushed to Natizyskunk's repo) is removed.~~
+- ~~README.md rewritten: Natizyskunk and liximomo only as "Forked from", no donation links, docs linked from `docs/` instead of the upstream wiki, a "Why this fork" section and a status bar section. vsce turns the relative links into `github.com/krislux/vscode-sftp/blob/HEAD/...`, so they work once `develop` is pushed.~~
+- ~~FAQ.md and docs/commands.md link to `docs/` instead of the wiki.~~
+- ~~.github: `FUNDING.yml` and `holopin.yml` removed; `config.yml` and the bug report template updated.~~
+- ~~LICENSE: original notice kept, own copyright line added.~~
+- ~~CHANGELOG: a 2.0.0 entry summarising the fork ("unreleased"; set the date when publishing).~~
+- ~~The `SFTP@Natizyskunk` status bar tooltip was already replaced by the status bar menu.~~
+
+Still to do:
+- Create the publisher `krislux` on the Marketplace and log in with `vsce login krislux` (check Microsoft's current guide for the token/login method).
+- Push `develop`, so README links and the screenshot resolve.
+- Set the release date in CHANGELOG, then `npx vsce publish`.
+- Optional: also publish to Open VSX (VSCodium, Cursor).
+- Keep as-is: historical links in CHANGELOG.md, the MIT notice, and the "Forked from" attribution.
 
 # Future wishes
 

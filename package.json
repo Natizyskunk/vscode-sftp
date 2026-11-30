@@ -1,20 +1,20 @@
 {
-  "name": "krisl-sftp",
-  "displayName": "SFTP",
+  "name": "quick-sftp",
+  "displayName": "Quick SFTP",
   "description": "SFTP/FTP sync",
-  "version": "1.16.4",
+  "version": "2.0.0",
   "publisher": "krislux",
   "author": "Kris Lux (https://github.com/krislux)",
   "engines": {
     "vscode": "^1.64.2"
   },
   "bugs": {
-    "url": "https://github.com/Natizyskunk/vscode-sftp/issues"
+    "url": "https://github.com/krislux/vscode-sftp/issues"
   },
-  "homepage": "https://github.com/Natizyskunk/vscode-sftp/blob/master/README.md",
+  "homepage": "https://github.com/krislux/vscode-sftp#readme",
   "repository": {
     "type": "git",
-    "url": "https://github.com/Natizyskunk/vscode-sftp.git"
+    "url": "https://github.com/krislux/vscode-sftp.git"
   },
   "license": "MIT",
   "categories": [
@@ -705,8 +705,7 @@
     "dev": "webpack --mode development --watch",
     "test": "jest",
     "lint": "eslint .",
-    "package": "vsce package",
-    "pub:debug": "rm -rf _debug && mkdir _debug && vsce package --out _debug/sftp-debug.vsix && cd _debug && git init && git commit --allow-empty -m 'update debug package' && git checkout -b debug-pacakge && cp ../INSTALL_DEBUG.md README.md  && git add . && git commit -am 'update debug package' && git push git@github.com:Natizyskunk/vscode-sftp.git debug-pacakge --force"
+    "package": "vsce package"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
