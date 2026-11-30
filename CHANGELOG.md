@@ -22,7 +22,8 @@ First release of **Quick SFTP**, a fork of [Natizyskunk's SFTP extension](https:
 * Multi-round keyboard-interactive (2FA) authentication works.
 * "New File" no longer overwrites an existing remote file, and no longer hangs over SFTP.
 * Symlinks and file/directory name clashes are handled during sync.
-* Many smaller fixes; 67 issues in total.
+* The status bar item, Remote Explorer and SFTP menus only show in folders with an `sftp.json`, and a config created or deleted outside the editor is picked up without a reload.
+* Many smaller fixes; 68 issues in total.
 
 ### Changes
 * The extension also activates when VS Code has started, so an `sftp.json` created later (by hand or by `git pull`) is picked up without a reload.
