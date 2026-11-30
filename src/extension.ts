@@ -8,7 +8,7 @@ import { reportError } from './helper';
 import fileActivityMonitor from './modules/fileActivityMonitor';
 import { tryLoadConfigs } from './modules/config';
 import { getAllFileService, findAllFileService, createFileService, disposeFileService } from './modules/serviceManager';
-import { getWorkspaceFolders, setContextValue } from './host';
+import { getWorkspaceFolders } from './host';
 import RemoteExplorer from './modules/remoteExplorer';
 import { buildStatusBarMenu } from './ui/statusBarMenu';
 
@@ -30,18 +30,11 @@ function allProfiles(): string[] {
   return Array.from(new Set(profiles));
 }
 
-function enable() {
-  setContextValue('enabled', true);
-  app.sftpBarItem.setTooltip(() => buildStatusBarMenu(allProfiles(), app.state.profile));
-  app.sftpBarItem.show();
-}
-
 async function onWorkspaceFoldersChanged(event: vscode.WorkspaceFoldersChangeEvent) {
   event.removed.forEach(folder => {
     findAllFileService(service => service.workspace === folder.uri.fsPath).forEach(disposeFileService);
   });
   if (event.added.length > 0) {
-    enable();
     await Promise.all(event.added.map(folder => setupWorkspaceFolder(folder.uri.fsPath)));
   }
   if (app.remoteExplorer) {
@@ -75,10 +68,9 @@ export async function activate(context: vscode.ExtensionContext) {
   fileActivityMonitor.init();
   context.subscriptions.push(vscode.workspace.onDidChangeWorkspaceFolders(onWorkspaceFoldersChanged));
 
+  // The status bar item is shown once a config is loaded (see serviceManager).
+  app.sftpBarItem.setTooltip(() => buildStatusBarMenu(allProfiles(), app.state.profile));
   const workspaceFolders = getWorkspaceFolders() || [];
-  if (workspaceFolders.length > 0) {
-    enable();
-  }
   await Promise.all(workspaceFolders.map(folder => setupWorkspaceFolder(folder.uri.fsPath)));
 
   try {
