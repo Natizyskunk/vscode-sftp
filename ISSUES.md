@@ -110,6 +110,16 @@ Found in a review of the whole codebase (2026-11-27). Entries marked ✔ were ch
      - With several configs (contexts), Set Profile lists the profiles of all of them; keep that behaviour.
      - The hover must also keep showing what the item shows today (current transfer, last error).
 
+# Performance
+
+1. ~~**Startup: the extension loaded everything at activation.**~~ **Done.** It activates in every window (`onStartupFinished`, see #51), and loading the production bundle took ~100 ms in plain Node, almost all of it ssh2 (~40 ms), joi (~37 ms), basic-ftp (~16 ms) and ssh-config (~13 ms).
+   - ssh2, basic-ftp and ssh-config are now loaded on first use (first connection, or the first config resolved against `~/.ssh/config`). Covered by `test/lazy-load.spec.ts`.
+   - joi is replaced by a small validator (`src/helper/validate.ts`) with the same schema. Compared side by side with joi on 52,876 configs (every field × ~40 values, plus random combinations): the same configs pass and fail, and the error messages are identical. Messages are covered by `test/config.spec.js`.
+   - fs-extra, tmp, lru-cache and lodash.debounce are replaced by Node's `fs` and a few lines of code (`src/helper/lruCache.ts`, `src/helper/debounce.ts`, `makeTmpFile`).
+   - Result: bundle 440 KB → 215 KB, .vsix 365 KB → 298 KB, runtime dependency packages (incl. transitive) 25 → 12; loading the bundle is ~4× faster (measured ~150–200 ms → ~45 ms on a loaded machine, same harness).
+   - Behaviour changes: none intended. Small differences: local file operations no longer go through graceful-fs (which retried on EMFILE, too many open files); temp files for Diff are named `sftp-<pid>-<random>.<ext>` and are still created exclusively with mode 0600.
+   - Note: measure startup with an installed .vsix, not with F5. F5 runs the unminified development build with a debugger attached.
+
 # Release preparation (reminders)
 
 The fork is to be made ready for publishing under its own name. Natizyskunk references still to handle, to be done when the related improvements are made:

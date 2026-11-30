@@ -1,4 +1,6 @@
-import { Client, SFTPWrapper } from 'ssh2';
+// Only types at the top: ssh2 is loaded on the first connection, not at activation (it
+// takes ~40 ms, and the extension activates in every window).
+import type { Client, SFTPWrapper } from 'ssh2';
 import upath from '../upath';
 import RemoteClient, { ErrorCode, ConnectOption, Config } from './remoteClient';
 import localFs from '../localFs';
@@ -13,7 +15,9 @@ export default class SSHClient extends RemoteClient {
   private hoppingClients: SSHClient[];
 
   _initClient() {
-    return new Client();
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded lazily
+    const ssh2: typeof import('ssh2') = require('ssh2');
+    return new ssh2.Client();
   }
 
   _hasProvideAuth(connectOption: ConnectOption) {

@@ -1,5 +1,7 @@
+import * as crypto from 'crypto';
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
-import * as tmp from 'tmp';
 import * as vscode from 'vscode';
 import { CONFIG_PATH } from '../constants';
 import { upath } from '../core';
@@ -26,12 +28,15 @@ export function fileDepth(file: string) {
   return upath.normalize(file).split('/').length;
 }
 
-export function makeTmpFile(option): Promise<string> {
-  return new Promise((resolve, reject) => {
-    tmp.file({ ...option, discardDescriptor: true }, (err, tmpPath) => {
-      if (err) reject(err);
-
-      resolve(tmpPath);
-    });
-  });
+/**
+ * Create an empty file in the OS temp directory, `<prefix><random><postfix>`, readable
+ * only by the user. It is created exclusively, so an existing file or symlink of that name
+ * is never reused.
+ */
+export async function makeTmpFile(option: { prefix?: string; postfix?: string } = {}): Promise<string> {
+  const name = `${option.prefix || 'tmp-'}${process.pid}-${crypto.randomBytes(6).toString('hex')}${option.postfix || ''}`;
+  const tmpPath = path.join(os.tmpdir(), name);
+  const handle = await fs.promises.open(tmpPath, 'wx', 0o600);
+  await handle.close();
+  return tmpPath;
 }

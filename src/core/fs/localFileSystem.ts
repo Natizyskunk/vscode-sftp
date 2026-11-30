@@ -1,5 +1,4 @@
 import * as fs from 'fs';
-import * as fse from 'fs-extra';
 import { promisify } from 'util';
 import FileSystem, { FileEntry, FileStats, FileOption } from './fileSystem';
 
@@ -27,19 +26,19 @@ export default class LocalFileSystem extends FileSystem {
   }
 
   open(path: string, flags: string, mode?: number): Promise<number> {
-    return fse.open(path, flags, mode);
+    return promisify(fs.open)(path, flags, mode);
   }
 
   close(fd: number): Promise<void> {
-    return fse.close(fd);
+    return promisify(fs.close)(fd);
   }
 
   fstat(fd: number): Promise<FileStats> {
-    return fse.fstat(fd).then(stat => this.toFileStat(stat));
+    return promisify(fs.fstat)(fd).then(stat => this.toFileStat(stat));
   }
 
   futimes(fd: number, atime: number, mtime: number): Promise<void> {
-    return fse.futimes(fd, atime, mtime);
+    return promisify(fs.futimes)(fd, atime, mtime);
   }
 
   async get(path, option?): Promise<fs.ReadStream> {
@@ -92,7 +91,7 @@ export default class LocalFileSystem extends FileSystem {
   }
 
   ensureDir(dir: string): Promise<void> {
-    return fse.ensureDir(dir);
+    return promisify(fs.mkdir)(dir, { recursive: true }).then(() => undefined);
   }
 
   toFileEntry(fullPath: string, stat: FileStats): FileEntry {
@@ -120,17 +119,18 @@ export default class LocalFileSystem extends FileSystem {
 
   rmdir(path: string, recursive: boolean): Promise<void> {
     if (recursive) {
-      return fse.remove(path);
+      // Like `rm -rf`: no error if it doesn't exist. fs.rm needs Node 14.14 (we need 14.16).
+      return fs.promises.rm(path, { recursive: true, force: true });
     }
 
     return promisify(fs.rmdir)(path);
   }
 
   rename(srcPath: string, destPath: string): Promise<void> {
-    return fse.rename(srcPath, destPath);
+    return promisify(fs.rename)(srcPath, destPath);
   }
 
   renameAtomic(srcPath: string, destPath: string): Promise<void> {
-    return fse.rename(srcPath, destPath);
+    return promisify(fs.rename)(srcPath, destPath);
   }
 }

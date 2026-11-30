@@ -1,62 +1,58 @@
 import * as vscode from 'vscode';
-import * as fse from 'fs-extra';
+import * as fs from 'fs';
 import * as path from 'path';
-import * as Joi from 'joi';
+import * as v from '../helper/validate';
 import { CONFIG_PATH } from '../constants';
 import { reportError } from '../helper';
 import { showTextDocument } from '../host';
 
-const nullable = schema => schema.optional().allow(null);
-
-// `.unsafe()` keeps accepting numbers above 2^53 for the non-integer fields, as joi 10 did.
-const configScheme = Joi.object({
-  name: Joi.string(),
-  context: Joi.string(),
-  protocol: Joi.any().valid('sftp', 'ftp', 'local'),
-  host: Joi.string().required(),
-  port: Joi.number().integer(),
-  connectTimeout: Joi.number().integer(),
-  username: Joi.string().required(),
-  password: nullable(Joi.string()),
-  agent: nullable(Joi.string()),
-  privateKeyPath: nullable(Joi.string()),
-  passphrase: nullable(Joi.string().allow(true)),
-  interactiveAuth: Joi.alternatives()
-    .try(Joi.boolean(), Joi.array().items(Joi.string()))
-    .optional(),
-  algorithms: Joi.any(),
-  sshConfigPath: Joi.string(),
-  sshCustomParams: Joi.string(),
-  secure: Joi.any().valid(true, false, 'implicit'),
-  secureOptions: nullable(Joi.object()),
-  remotePath: Joi.string().required(),
-  uploadOnSave: Joi.boolean(),
-  useTempFile: Joi.boolean(),
-  openSsh: Joi.boolean(),
-  downloadOnOpen: Joi.boolean().allow('confirm'),
-  ignore: Joi.array().min(0).items(Joi.string()),
-  ignoreFile: Joi.string(),
-  watcher: Joi.object({
-    files: Joi.string().allow(false, null),
-    autoUpload: Joi.boolean(),
-    autoDelete: Joi.boolean(),
+// Mirrors the joi schema this replaced. Non-integer numbers may exceed 2^53, as with joi 10.
+const configScheme = v.object({
+  name: v.string(),
+  context: v.string(),
+  protocol: v.oneOf('sftp', 'ftp', 'local'),
+  host: v.required(v.string()),
+  port: v.number({ integer: true }),
+  connectTimeout: v.number({ integer: true }),
+  username: v.required(v.string()),
+  password: v.string(null),
+  agent: v.string(null),
+  privateKeyPath: v.string(null),
+  passphrase: v.string(null, true),
+  interactiveAuth: v.alternatives(v.boolean(), v.array(v.string())),
+  algorithms: v.any(),
+  sshConfigPath: v.string(),
+  sshCustomParams: v.string(),
+  secure: v.oneOf(true, false, 'implicit'),
+  secureOptions: v.object({}, null),
+  remotePath: v.required(v.string()),
+  uploadOnSave: v.boolean(),
+  useTempFile: v.boolean(),
+  openSsh: v.boolean(),
+  downloadOnOpen: v.boolean('confirm'),
+  ignore: v.array(v.string()),
+  ignoreFile: v.string(),
+  watcher: v.object({
+    files: v.string(false, null),
+    autoUpload: v.boolean(),
+    autoDelete: v.boolean(),
   }),
-  concurrency: Joi.number().integer(),
-  syncOption: Joi.object({
-    delete: Joi.boolean(),
-    skipCreate: Joi.boolean(),
-    ignoreExisting: Joi.boolean(),
-    update: Joi.boolean(),
+  concurrency: v.number({ integer: true }),
+  syncOption: v.object({
+    delete: v.boolean(),
+    skipCreate: v.boolean(),
+    ignoreExisting: v.boolean(),
+    update: v.boolean(),
   }),
-  remoteTimeOffsetInHours: Joi.number().unsafe(),
-  remote: Joi.string(),
-  defaultProfile: Joi.string(),
-  filePerm: Joi.alternatives().try(Joi.string(), Joi.number().integer()),
-  dirPerm: Joi.alternatives().try(Joi.string(), Joi.number().integer()),
-  limitOpenFilesOnRemote: Joi.alternatives().try(Joi.boolean(), Joi.number().integer()),
-  remoteExplorer: Joi.object({
-    filesExclude: Joi.array().min(0).items(Joi.string()),
-    order: Joi.number().unsafe(),
+  remoteTimeOffsetInHours: v.number({ unsafe: true }),
+  remote: v.string(),
+  defaultProfile: v.string(),
+  filePerm: v.alternatives(v.string(), v.number({ integer: true })),
+  dirPerm: v.alternatives(v.string(), v.number({ integer: true })),
+  limitOpenFilesOnRemote: v.alternatives(v.boolean(), v.number({ integer: true })),
+  remoteExplorer: v.object({
+    filesExclude: v.array(v.string()),
+    order: v.number({ unsafe: true }),
   }),
 });
 
@@ -99,15 +95,29 @@ function getConfigPath(basePath) {
 }
 
 export function validateConfig(config) {
-  const { error } = configScheme.validate(config, {
-    allowUnknown: true,
-    convert: false,
-  });
-  return error;
+  return v.validate(config, configScheme);
+}
+
+function pathExists(file: string): Promise<boolean> {
+  return fs.promises.access(file).then(
+    () => true,
+    () => false
+  );
+}
+
+/** Parse a JSON file. A BOM is ignored, and a syntax error names the file. */
+async function readJson(file: string): Promise<any> {
+  const text = (await fs.promises.readFile(file, 'utf8')).replace(/^\uFEFF/, '');
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    error.message = `${file}: ${error.message}`;
+    throw error;
+  }
 }
 
 export function readConfigsFromFile(configPath): Promise<any[]> {
-  return fse.readJson(configPath).then(config => {
+  return readJson(configPath).then(config => {
     // Defaults are applied later (withDefaults), after the `remote` user setting and
     // ~/.ssh/config, so those can fill in values the file leaves out.
     return Array.isArray(config) ? config : [config];
@@ -116,7 +126,7 @@ export function readConfigsFromFile(configPath): Promise<any[]> {
 
 export function tryLoadConfigs(workspace): Promise<any[]> {
   const configPath = getConfigPath(workspace);
-  return fse.pathExists(configPath).then(
+  return pathExists(configPath).then(
     exist => {
       if (exist) {
         return readConfigsFromFile(configPath);
@@ -131,30 +141,26 @@ export function tryLoadConfigs(workspace): Promise<any[]> {
 export function newConfig(basePath) {
   const configPath = getConfigPath(basePath);
 
-  return fse
-    .pathExists(configPath)
-    .then(exist => {
+  return pathExists(configPath)
+    .then(async exist => {
       if (exist) {
         return showTextDocument(vscode.Uri.file(configPath));
       }
 
-      return fse
-        .outputJson(
-          configPath,
-          {
-            name: 'My Server',
-            host: 'localhost',
-            protocol: 'sftp',
-            port: 22,
-            username: 'username',
-            remotePath: '/',
-            uploadOnSave: false,
-            useTempFile: false,
-            openSsh: false,
-          },
-          { spaces: 4 }
-        )
-        .then(() => showTextDocument(vscode.Uri.file(configPath)));
+      await fs.promises.mkdir(path.dirname(configPath), { recursive: true });
+      const config = {
+        name: 'My Server',
+        host: 'localhost',
+        protocol: 'sftp',
+        port: 22,
+        username: 'username',
+        remotePath: '/',
+        uploadOnSave: false,
+        useTempFile: false,
+        openSsh: false,
+      };
+      await fs.promises.writeFile(configPath, JSON.stringify(config, null, 4) + '\n');
+      return showTextDocument(vscode.Uri.file(configPath));
     })
     .catch(reportError);
 }

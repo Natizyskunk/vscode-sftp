@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import debounce = require('lodash.debounce');
+import { debounce } from '../helper/debounce';
 import logger from '../logger';
 import { isValidFile, fileDepth } from '../helper';
 import { upload, removeRemote } from '../fileHandlers';
@@ -67,8 +67,8 @@ function doDelete() {
 // Act once the events have settled. With a leading call as well, the first event
 // (often mid-write) uploaded the file at once and the following ones uploaded it
 // again, sometimes concurrently with the first.
-const debouncedUpload = debounce(doUpload, ACTION_INTERVAL, { leading: false, trailing: true });
-const debouncedDelete = debounce(doDelete, ACTION_INTERVAL, { leading: false, trailing: true });
+const debouncedUpload = debounce(doUpload, ACTION_INTERVAL);
+const debouncedDelete = debounce(doDelete, ACTION_INTERVAL);
 
 function uploadHandler(uri: vscode.Uri) {
   if (!isValidFile(uri)) {

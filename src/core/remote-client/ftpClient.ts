@@ -1,4 +1,5 @@
-import { Client } from 'basic-ftp';
+// Only types at the top: basic-ftp is loaded on the first connection, not at activation.
+import type { Client } from 'basic-ftp';
 import RemoteClient, { ConnectOption } from './remoteClient';
 
 // Send NOOP when the connection has been idle this long, so servers don't drop it.
@@ -27,7 +28,9 @@ export default class FTPClient extends RemoteClient {
 
   _initClient() {
     const timeout = Math.max(this._option.connectTimeout || 0, MIN_TASK_TIMEOUT);
-    return new Client(timeout);
+    // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded lazily
+    const basicFtp: typeof import('basic-ftp') = require('basic-ftp');
+    return new basicFtp.Client(timeout);
   }
 
   _hasProvideAuth(connectOption: ConnectOption) {

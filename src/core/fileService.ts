@@ -1,7 +1,6 @@
 import { EventEmitter } from 'events';
 import * as fs from 'fs';
 import * as path from 'path';
-import SSHConfig from 'ssh-config';
 import app from '../app';
 import logger from '../logger';
 import { getUserSetting } from '../host';
@@ -234,7 +233,10 @@ function mergeConfigWithExternalRefer(
   // compute() applies every matching Host section (including wildcards like `Host *`),
   // first value wins, exactly like ssh does. It only returns values from the file.
   // matchExec: false so `Match exec` lines never run shell commands.
-  const computed = SSHConfig.parse(sshConfigContent).compute(copied.host, {
+  // Loaded here, not at the top, so it isn't loaded at activation (~13 ms).
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded lazily
+  const { parse }: typeof import('ssh-config') = require('ssh-config');
+  const computed = parse(sshConfigContent).compute(copied.host, {
     ignoreCase: true,
     matchExec: false,
   });
