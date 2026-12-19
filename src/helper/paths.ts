@@ -14,13 +14,27 @@ function getFileSystemPath(fsPath: string): string {
 		result = result[0].toUpperCase() + result.substr(1);
 	}
 	if (process.platform === 'win32' || process.platform === 'darwin') {
-		const realpath = fs.realpathSync.native(result);
-		// Only use the real path if only the casing has changed.
-		if (realpath.toLowerCase() === result.toLowerCase()) {
-			result = realpath;
-		}
+		result = fixCasing(result);
 	}
 	return result;
+}
+
+// Use the casing the file system reports. A path that does not exist (a file deleted
+// locally, a download target not created yet) keeps the casing it was given for its
+// missing part; only its deepest existing ancestor is resolved.
+function fixCasing(fsPath: string): string {
+	let realpath: string;
+	try {
+		realpath = fs.realpathSync.native(fsPath);
+	} catch (error) {
+		const parent = path.dirname(fsPath);
+		if (parent === fsPath) {
+			return fsPath;
+		}
+		return path.join(fixCasing(parent), path.basename(fsPath));
+	}
+	// Only use the real path if only the casing has changed.
+	return realpath.toLowerCase() === fsPath.toLowerCase() ? realpath : fsPath;
 }
 
 export function simplifyPath(absolutePath: string) {
