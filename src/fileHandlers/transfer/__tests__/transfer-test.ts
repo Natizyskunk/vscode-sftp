@@ -3,7 +3,7 @@ jest.mock('fs');
 import { vol } from 'memfs';
 import * as fs from 'fs';
 import * as path from 'path';
-import { sync, TransferDirection } from '../transfer';
+import { sync, transfer, TransferDirection } from '../transfer';
 import localFs from '../../../core/localFs';
 import TransferTask from '../../../core/transferTask';
 import RemoteFs from '../../../../test/helper/localRemoteFs';
@@ -78,11 +78,24 @@ const fillFs = obj => {
 const mapList = (list: any[], key: string) => list.map(t => t[key]);
 
 describe('transfer algorithm', () => {
-  describe('sync', () => {
-    afterEach(() => {
-      vol.reset();
-    });
+  afterEach(() => vol.reset());
 
+  test('skipDir prevents recursion if a watched file becomes a directory', async () => {
+    fillFs({ local: { child: file('unchanged', 1) } });
+    const collect = jest.fn();
+    await transfer({
+      srcFs: localFs,
+      srcFsPath: '/local',
+      targetFs: localFs,
+      targetFsPath: '/remote',
+      transferDirection: TransferDirection.LOCAL_TO_REMOTE,
+      transferOption: { perserveTargetMode: false, skipDir: true },
+    }, collect);
+    expect(collect).not.toHaveBeenCalled();
+    expect(fs.existsSync('/remote')).toBe(false);
+  });
+
+  describe('sync', () => {
     test('sync', async () => {
       fillFs({
         local: {
