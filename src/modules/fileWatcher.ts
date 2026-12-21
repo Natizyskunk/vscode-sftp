@@ -1,4 +1,6 @@
 import * as vscode from 'vscode';
+import * as path from 'path';
+import { lstat } from 'fs-extra';
 import * as debounce from 'lodash.debounce';
 import logger from '../logger';
 import { isValidFile, fileDepth } from '../helper';
@@ -12,30 +14,42 @@ const watchers: {
   [x: string]: vscode.FileSystemWatcher;
 } = {};
 
-const uploadQueue = new Set<vscode.Uri>();
+const uploadQueue = new Map<string, { uri: vscode.Uri; created: boolean }>();
 const deleteQueue = new Set<vscode.Uri>();
 
 // less than 550 will not work
 const ACTION_INTEVAL = 550;
 
 function doUpload() {
-  const files = Array.from(uploadQueue).sort((a, b) => fileDepth(b.fsPath) - fileDepth(a.fsPath));
+  const files = Array.from(uploadQueue.values()).sort(
+    (a, b) => fileDepth(b.uri.fsPath) - fileDepth(a.uri.fsPath)
+  );
   uploadQueue.clear();
 
   const currentDownloadTasks = getRunningTransformTasks().filter(
     task => task.transferType === TransferDirection.REMOTE_TO_LOCAL
   );
 
-  files.forEach(async uri => {
+  files.forEach(async ({ uri, created }) => {
     // current target is still in downloading, so don't upload it.
     if (currentDownloadTasks.find(task => task.localFsPath === uri.fsPath)) {
       return;
     }
 
     const fspath = uri.fsPath;
-    logger.info(`[watcher/updated] ${fspath}`);
     try {
-      await upload(uri);
+      // Temporary files can disappear while waiting in the queue.
+      const stat = await lstat(fspath).catch(error => {
+        if (error.code !== 'ENOENT') throw error;
+      });
+      if (!stat) return;
+
+      // Editing a child can also trigger a change event for its parent.
+      const isDirectory = stat.isDirectory();
+      if (isDirectory && !created) return;
+
+      logger.info(`[watcher/updated] ${fspath}`);
+      await upload(uri, { skipDir: !isDirectory });
     } catch (error) {
       logger.error(error, `upload ${fspath}`);
       app.sftpBarItem.updateStatus(StatusBarItem.Status.error);
@@ -60,15 +74,6 @@ function doDelete() {
 
 const debouncedUpload = debounce(doUpload, ACTION_INTEVAL, { leading: true, trailing: true });
 const debouncedDelete = debounce(doDelete, ACTION_INTEVAL, { leading: true, trailing: true });
-
-function uploadHandler(uri: vscode.Uri) {
-  if (!isValidFile(uri)) {
-    return;
-  }
-
-  uploadQueue.add(uri);
-  debouncedUpload();
-}
 
 function addWatcher(id, watcher) {
   watchers[id] = watcher;
@@ -106,16 +111,31 @@ function createWatcher(
   );
   addWatcher(watcherBase, watcher);
 
+  // A notification for the watched root would upload or delete the entire project.
+  function isWatchedChild(uri: vscode.Uri) {
+    if (!isValidFile(uri)) return false;
+    const relative = path.relative(watcherBase, uri.fsPath);
+    return relative !== '' && relative !== '..' &&
+      !relative.startsWith('..' + path.sep) && !path.isAbsolute(relative);
+  }
+
   if (watcherConfig.autoUpload) {
-    watcher.onDidCreate(uploadHandler);
-    watcher.onDidChange(uploadHandler);
+    const enqueueUpload = (uri: vscode.Uri, created: boolean) => {
+      if (!isWatchedChild(uri)) return;
+
+      // Keep a create followed by a change in the same batch as a create.
+      if (created || !uploadQueue.has(uri.fsPath)) {
+        uploadQueue.set(uri.fsPath, { uri, created });
+      }
+      debouncedUpload();
+    };
+    watcher.onDidCreate(uri => enqueueUpload(uri, true));
+    watcher.onDidChange(uri => enqueueUpload(uri, false));
   }
 
   if (watcherConfig.autoDelete) {
     watcher.onDidDelete(uri => {
-      if (!isValidFile(uri)) {
-        return;
-      }
+      if (!isWatchedChild(uri)) return;
 
       deleteQueue.add(uri);
       debouncedDelete();

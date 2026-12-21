@@ -19,7 +19,7 @@ type ExternalTransferOption<T extends InternalTransferOption> = Pick<
   Exclude<keyof T, 'mtime' | 'atime' | 'mode' | 'fallbackMode'>
 >;
 
-type TransferOption = ExternalTransferOption<InternalTransferOption>;
+type TransferOption = ExternalTransferOption<InternalTransferOption> & { skipDir?: boolean };
 interface SyncOption extends TransferOption {
   // delete extraneous files from dest dirs
   delete?: boolean;
@@ -76,7 +76,7 @@ async function transferFolder(
 ) {
   const { srcFsPath, targetFsPath, srcFs, targetFs, transferOption } = config;
 
-  if (transferOption.ignore && transferOption.ignore(srcFsPath)) {
+  if (transferOption.skipDir || transferOption.ignore?.(srcFsPath)) {
     return;
   }
 
